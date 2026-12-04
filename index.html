@@ -140,6 +140,18 @@ nav.tabs svg{width:25px;height:25px}
 .shbody .wrap{padding-top:12px;padding-bottom:24px;display:grid;gap:18px}
 .shfoot{padding:12px 20px calc(12px + var(--sab));border-top:1px solid var(--line);background:var(--bg)}
 .shfoot:empty{display:none}
+/* teclado aberto: nada fixo roubando a tela */
+.sheet.kb .critbar.stick{position:static;box-shadow:none}
+.sheet.kb .shtop{padding:4px 12px 4px;gap:8px}
+.sheet.kb .x{width:36px;height:36px;border-radius:11px}
+.sheet.kb .x .i{width:19px;height:19px}
+.sheet.kb .shtitle{font-size:15px}
+.sheet.kb .shfoot{padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px))}
+.sheet.kb .shbody .wrap{padding-top:8px;padding-bottom:12px;gap:12px}
+.sheet.kb .prompt{font-size:16px!important;line-height:1.35}
+.kbhide{display:none}
+.sheet.kb .kbhide{display:block}
+.critbar.stick .cbh{position:relative}
 .shfoot .in{max-width:520px;margin:0 auto;display:grid;gap:10px}
 .shfoot.good{background:var(--okS);border-color:transparent}.shfoot.bad{background:var(--badS);border-color:transparent}
 .verdict{display:flex;align-items:center;gap:10px;font:700 19px Sora,sans-serif}
@@ -293,6 +305,7 @@ input[type=file]::file-selector-button{font:700 15px Figtree,sans-serif;min-heig
 .ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .ladder span{text-align:center;padding:6px 0;border-radius:10px;font-weight:800;font-size:13px;background:rgba(255,255,255,.14)}
 .ladder span.past{background:rgba(255,255,255,.35)}.ladder span.on{background:#fff;color:var(--co)}
+.row.addon{grid-template-columns:1fr auto}.row.addon small{grid-column:1/-1}
 .co .exs{font-size:13.5px;color:var(--mute);border-left:2px solid var(--line);padding-left:8px;margin-top:4px}
 .critbar{border:1px solid var(--line);border-radius:14px;margin:0 0 12px;overflow:hidden;background:var(--card)}
 .critbar.stick{position:sticky;top:0;z-index:4;box-shadow:0 4px 14px rgba(0,0,0,.08)}
@@ -892,8 +905,19 @@ addEventListener('hashchange',route);
 
 /* ---------- folha ---------- */
 const sheet=$('#sheet'),body=$('#shbody'),foot=$('#shfoot');
-function fitSheet(){const vv=window.visualViewport;if(!vv||!sheet.classList.contains('open'))return;sheet.style.height=vv.height+'px';sheet.style.top=vv.offsetTop+'px'}
+let kbOn=false;
+function setKb(on){if(on===kbOn)return;kbOn=on;sheet.classList.toggle('kb',on);drawer.classList.toggle('kb',on);
+  if(on)setTimeout(()=>{const el=document.activeElement;if(el&&/^(TEXTAREA|INPUT)$/.test(el.tagName))try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}},220)}
+function fitSheet(){const vv=window.visualViewport;if(!vv)return;
+  const hid=(window.innerHeight-vv.height-vv.offsetTop);
+  setKb(hid>120&&!!document.activeElement&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName));
+  if(!sheet.classList.contains('open'))return;sheet.style.height=vv.height+'px';sheet.style.top=vv.offsetTop+'px'}
 if(window.visualViewport){visualViewport.addEventListener('resize',fitSheet);visualViewport.addEventListener('scroll',fitSheet)}
+document.addEventListener('focusout',()=>setTimeout(()=>{const el=document.activeElement;
+  if(!el||!/^(TEXTAREA|INPUT)$/.test(el.tagName))setKb(false)},120),true);
+document.addEventListener('focusin',e=>{const el=e.target;
+  if(!el||!/^(TEXTAREA|INPUT)$/.test(el.tagName))return;
+  setTimeout(()=>{try{el.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}},320)},true);
 function openSheet(title){sheet.classList.add('open');document.body.style.overflow='hidden';const page=!!title;
   $('#shtitle').hidden=!page;$('#shtitle').textContent=title||'';$('#prog').hidden=page;$('#count').hidden=page;fitSheet()}
 function closeSheet(){etCtx=false;stopSpeak();const wp=$('#wpop');if(wp)wp.classList.remove('open');if(drawer.classList.contains('open'))drawer.classList.remove('open');sheet.classList.remove('open');document.body.style.overflow='';sheet.style.height='';sheet.style.top='';S.sess=null;render()}
@@ -1034,7 +1058,8 @@ function openLesson(id){const l=L.get(id);if(!l)return;const keep=sheet.classLis
   else if(lessonTab==='fala'){const f=l.fala;c='<h2>Da sua fala</h2><p class="mute">O que apareceu na transcrição da aula. Seus erros e as frases pra deixar mais naturais já estão no caderno de erros.</p>'+
    ((f.errors||[]).length?'<h3>Seus erros</h3><div class="cors">'+f.errors.map(e=>'<div class="co"><p><s>'+esc(e.w)+'</s> → <ins>'+esc(e.r)+'</ins></p>'+(e.x?'<p class="mute">'+esc(e.x)+(e.c?' · '+esc(e.c):'')+'</p>':'')+'</div>').join('')+'</div>':'')+
    ((f.natural||[]).length?'<h3>Pra soar mais natural</h3><div class="cors">'+f.natural.map(e=>'<div class="co"><p class="mute">Você disse: '+esc(e.w)+'</p><p><ins>'+esc(e.r)+'</ins></p>'+(e.x?'<p class="mute">'+esc(e.x)+'</p>':'')+'</div>').join('')+'</div>':'')+
-   ((f.words||[]).length?'<h3>Palavras em que você travou</h3><div class="list">'+f.words.map(w=>'<div class="row"><b>'+esc(w.en)+'</b><span></span><small>'+esc(w.pt||'')+(w.ctx?' · '+esc(w.ctx):'')+'</small></div>').join('')+'</div>':'')}
+   ((f.words||[]).length?'<h3>Palavras em que você travou</h3><div class="list">'+f.words.map(w=>'<div class="row"><b>'+esc(w.en)+'</b><span></span><small>'+esc(w.pt||'')+(w.ctx?' · '+esc(w.ctx):'')+'</small></div>').join('')+'</div>':'')+
+   (((f.errors||[]).length+(f.natural||[]).length+(f.words||[]).length)<3?'<div class="box flat"><b>Está curto?</b><p class="mute sm">Eu só escrevo aqui o que dá pra atribuir a você com certeza na transcrição. Quando ela não diz quem fala, eu prefiro deixar vazio a inventar um erro que você não cometeu. Na aba Ampliar você pode colar a transcrição marcando quem é você, ou só as suas falas.</p><button class="btn small" data-a="ltab" data-v="'+esc(l.id+'|mais')+'">Ir para Ampliar</button></div>':'')}
   else if(lessonTab==='mais')c=moreTab(l);
   else c='<h2>Palavras da aula</h2>'+cardList(l.cards.map(d=>({key:l.id+':c:'+d.id,d})));
   put('<div class="ltabs"><div class="seg" role="tablist" aria-label="Seções da aula">'+tabs.map(([k,n])=>'<button role="tab" data-a="ltab" data-v="'+esc(l.id+'|'+k)+'" aria-pressed="'+(lessonTab===k)+'" aria-selected="'+(lessonTab===k)+'">'+n+'</button>').join('')+'</div></div><div class="read">'+c+'</div>',
@@ -1049,10 +1074,24 @@ function moreTab(l){const b=exBalance(l),gap=b.gram<4||b.voc<4;
    (gap?'<div class="warnb"><b>Faltam exercícios de '+(b.voc<4&&b.gram<4?'gramática e de vocabulário':b.gram<4?'gramática':'vocabulário')+'</b><p>Toda aula precisa dos dois tipos. Ao ampliar, o app pede os que faltam.</p></div>':'')+
    '<label class="f">Transcrição ou material novo<textarea id="mtr" rows="5" placeholder="Cole aqui a transcrição da aula, suas anotações, ou o que foi conversado."></textarea></label>'+
    '<label class="f">Arquivo de transcrição (.txt ou .vtt)<input type="file" id="mtrf" accept=".txt,.vtt,.srt,text/plain"></label>'+
+   '<div id="mepick2">'+mePicker2('')+'</div>'+
    '<label class="f">O que aconteceu nessa aula<textarea id="mnote" rows="3" placeholder="Ex.: não teve material novo, falamos sobre a aula passada e tentamos montar uma história juntas."></textarea></label>'+
    '<div id="mstat"></div>'+
    '<button class="btn w" data-a="lexpand" data-v="'+esc(l.id)+'">Ampliar a aula</button>'+
-   ((l.addons||[]).length?'<h3>Ampliações desta aula</h3><div class="list">'+l.addons.map(a=>'<div class="row"><b>'+esc(a.d)+'</b><span></span><small>'+esc(a.sum||'')+'</small></div>').join('')+'</div>':'')}
+   ((l.addons||[]).length?'<h3>Ampliações desta aula</h3><div class="list">'+l.addons.map(a=>
+     '<div class="row addon"><b>'+esc(a.d)+(a.ids?' · '+addonCount(a)+' itens':'')+'</b>'+
+     (a.id&&a.ids?'<button class="lnk" data-a="aundo" data-v="'+esc(l.id+'|'+a.id)+'">Desfazer</button>':'<span class="mute sm">sem registro</span>')+
+     '<small>'+esc(a.sum||'')+'</small></div>').join('')+'</div>'+
+     ((l.addons||[]).some(a=>!a.ids)?'<p class="mute sm">As ampliações feitas antes desta versão do app não guardaram o registro do que acrescentaram, então não dá pra desfazer uma por uma. Use Restaurar a aula original abaixo.</p>':''):'')+
+   (builtinLesson(l.id)?'<h3>Começar de novo</h3><div class="box flat"><p class="mute sm">Volta a aula exatamente como veio no app e tira todas as ampliações de uma vez. Use isto se quiser subir a transcrição de novo, agora com os falantes marcados.</p><button class="btn soft" data-a="lreset" data-v="'+esc(l.id)+'">Restaurar a aula original</button></div>':'')}
+let ME2='';
+function mePicker2(tr){const sp=speakers(tr||'');
+  if(!String(tr||'').trim())return'';
+  if(!sp.length)return'<div class="warnb"><b>A transcrição não diz quem está falando</b><p>Sem isso eu não separo a sua fala da fala da professora e prefiro não adivinhar. Vou ampliar a aula normalmente, só sem a seção "Da sua fala". Se preferir, cole abaixo só as suas falas.</p></div>'+
+   '<label class="f">Só as suas falas (opcional)<textarea id="mmine" rows="4" placeholder="Cole aqui só o que VOCÊ falou na aula, uma frase por linha."></textarea></label>';
+  return'<div class="f"><span>Qual desses nomes é você?</span><div class="seg" role="group" style="margin-top:6px">'+
+   sp.map(([n,c])=>'<button data-a="mme" data-v="'+esc(n)+'" aria-pressed="'+(ME2===n)+'">'+esc(n)+' <span class="mute sm">('+c+')</span></button>').join('')+'</div></div>'+
+   (ME2?'<p class="mute sm">Vou ler só as falas de '+esc(ME2)+'.</p>':'<p class="mute sm">Escolha o seu nome, ou eu amplio a aula sem a seção "Da sua fala".</p>')}
 function lessonDigest(l){const cut=(a,f,n)=>(a||[]).slice(0,n).map(f).join('; ');
   const b=exBalance(l);
   return'TÍTULO: '+l.title+'\n\nTÓPICOS DO GUIA (ids existentes): '+cut(l.guide,g=>g.id+' ('+g.h+')',30)+
@@ -1060,11 +1099,12 @@ function lessonDigest(l){const cut=(a,f,n)=>(a||[]).slice(0,n).map(f).join('; ')
    '\n\nCHUNKS JÁ EXISTENTES: '+cut(l.chunks,k=>k.en,40)+
    '\n\nFRASES DE DITADO JÁ EXISTENTES: '+cut(l.listening,x=>x.en,40)+
    '\n\nEXERCÍCIOS JÁ EXISTENTES ('+b.gram+' de gramática, '+b.voc+' de vocabulário): '+cut((l.exercises||[]).filter(e=>e.type!=='write'),e=>String(e.prompt||'').slice(0,60),30)}
-function expandPrompt(l,material,note){const b=exBalance(l),needG=Math.max(0,6-b.gram),needV=Math.max(0,6-b.voc);
+function expandPrompt(l,material,note,mine){const b=exBalance(l),needG=Math.max(0,6-b.gram),needV=Math.max(0,6-b.voc);
   return'Você é uma professora de inglês experiente que mantém o material de estudo de uma aluna.\n\n'+ctxLine()+
   '\n\nTAREFA: a aula abaixo JÁ EXISTE no app e a aluna já estudou parte dela. Agora ela trouxe material novo sobre a MESMA aula. Crie SOMENTE itens NOVOS, para acrescentar. NÃO repita nada que já existe e NÃO reescreva o que já existe.\n\n'+
   '--- AULA ATUAL ---\n'+lessonDigest(l)+'\n--- FIM DA AULA ATUAL ---\n\n'+
   '--- MATERIAL NOVO ---\n'+(note?'O que a aluna contou sobre essa aula: '+note+'\n\n':'')+(material||'(sem transcrição: use o que a aluna contou e o conteúdo da aula atual)')+'\n--- FIM DO MATERIAL NOVO ---\n\n'+
+  (mine?'--- SOMENTE AS FALAS DA ALUNA ---\n'+mine.slice(0,30000)+'\n--- FIM DAS FALAS DA ALUNA ---\n\n':'')+
   'RETORNE este JSON (todas as listas podem vir vazias, menos exercises):\n{\n'+
   ' "sum": "uma linha em português dizendo o que esta ampliação acrescentou",\n'+
   ' "recap": [ {"h": "título da seção nova", "p": ["parágrafo"], "list": ["item"]} ],\n'+
@@ -1079,15 +1119,16 @@ function expandPrompt(l,material,note){const b=exBalance(l),needG=Math.max(0,6-b
   '- Nos exercícios "fill", os parênteses só podem conter o verbo no infinitivo sem to. Nunca escreva a resposta dentro dos parênteses.\n'+
   '- "topic" deve ser o id de um tópico do guia que já existe, ou de um tópico novo que você criar em "guide".\n'+
   '- cards e chunks: só o que for NOVO e realmente apareceu no material novo. Se não houver nada novo, devolva listas vazias.\n'+
-  '- Se o material novo for uma transcrição, preencha "fala" com o que a ALUNA falou: palavras em que travou, erros dela e frases que soaram traduzidas do português. Senão, deixe as três listas vazias.'+JSON_RULES}
+  (mine?'- Preencha "fala" usando SOMENTE o bloco "SOMENTE AS FALAS DA ALUNA", copiando literalmente no campo "w" o que ela disse. Se não tiver certeza, deixe de fora: é melhor devolver listas vazias do que inventar um erro que ela não cometeu. Não conte como erro falha de reconhecimento de voz.':'- Deixe "fala" com as três listas vazias. Não invente nada para essa seção.')+JSON_RULES}
 function checkExpand(t){const o=jparse(t);if(!o)return'A resposta não é um JSON que eu consiga ler.';
   if(!Array.isArray(o.exercises)||!o.exercises.length)return'Faltou a lista "exercises" com os exercícios novos.';
   return true}
 async function expandLesson(lid,btn){const l=L.get(lid);if(!l)return;
   const material=((($('#mtr')||{}).value)||'').trim(),note=((($('#mnote')||{}).value)||'').trim();
+  const mine=(ME2?myLines(material,ME2):((($('#mmine')||{}).value)||'')).trim();
   if(!material&&!note){toast('Cole a transcrição ou escreva o que aconteceu na aula.');return}
   const st=$('#mstat');if(btn)btn.disabled=true;if(st)st.innerHTML='<div class="ai">Ampliando a aula…</div>';
-  const r=await runAI(expandPrompt(l,material,note),{json:true,long:true,label:'a ampliação',title:'Ampliar a aula',hint:'Cole aqui a resposta da IA (o JSON com o material novo):',validate:checkExpand});
+  const r=await runAI(expandPrompt(l,material,note,mine),{json:true,long:true,label:'a ampliação',title:'Ampliar a aula',hint:'Cole aqui a resposta da IA (o JSON com o material novo):',validate:checkExpand});
   if(btn)btn.disabled=false;if(!r){if(st)st.innerHTML='';return}
   const o=jparse(r.text)||{},added=mergeLesson(l,o,note);
   if(st)st.innerHTML='';
@@ -1117,12 +1158,46 @@ function mergeLesson(l,o,note){
   const f=o.fala&&typeof o.fala==='object'?o.fala:{};
   l.fala=l.fala||{words:[],errors:[],natural:[]};
   ['words','errors','natural'].forEach(k=>{if(Array.isArray(f[k])&&f[k].length)l.fala[k]=(l.fala[k]||[]).concat(f[k])});
+  const errIds=[];
   (f.errors||[]).concat(f.natural||[]).forEach(e=>{if(e&&e.w&&e.r&&!(S.errs||[]).some(x=>norm(x.w)===norm(e.w))){
-    logCat(e.c||'Outros');S.errs.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:today(),w:e.w,r:e.r,x:e.x||'',c:e.c||''})}});
-  l.addons=(l.addons||[]).concat([{d:new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'short'}),sum:String(o.sum||note||'').slice(0,160)}]);
+    logCat(e.c||'Outros');const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);errIds.push(id);
+    S.errs.push({id,d:today(),w:e.w,r:e.r,x:e.x||'',c:e.c||''})}});
+  const nr=(Array.isArray(o.recap)?o.recap.filter(x=>x&&typeof x==='object'):[]).length;
+  l.addons=(l.addons||[]).concat([{id:'a'+Date.now().toString(36),d:new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'short'}),
+    sum:String(o.sum||note||'').slice(0,160),
+    ids:{cards:nc.map(x=>x.id),chunks:nk.map(x=>x.id),listening:nl.map(x=>x.id),guide:ng.map(x=>x.id),exercises:nx.map(x=>x.id)},
+    recap:nr,fala:{words:(f.words||[]).length,errors:(f.errors||[]).length,natural:(f.natural||[]).length},errIds}]);
   saveLesson(l);
   const parts=[];if(nc.length)parts.push(nc.length+' cartões');if(nk.length)parts.push(nk.length+' chunks');if(nl.length)parts.push(nl.length+' ditados');if(nx.length)parts.push(nx.length+' exercícios');if(ng.length)parts.push(ng.length+' tópicos');
   return{n:nc.length+nk.length+nl.length+nx.length+ng.length,txt:parts.join(', ')||'nada novo'}}
+function builtinLesson(id){try{return JSON.parse($('#builtin').textContent).find(x=>x&&x.id===id)||null}catch(e){return null}}
+function addonCount(a){const i=a&&a.ids;if(!i)return 0;return(i.cards||[]).length+(i.chunks||[]).length+(i.listening||[]).length+(i.guide||[]).length+(i.exercises||[]).length}
+async function undoAddon(lid,aid){const l=L.get(lid);if(!l)return;
+  const i=(l.addons||[]).findIndex(a=>a.id===aid);if(i<0)return;const a=l.addons[i];
+  const n=addonCount(a);
+  const c=await ask('Desfazer esta ampliação?','Vou tirar '+n+(n===1?' item':' itens')+' que essa ampliação acrescentou'+(a.recap?', mais '+a.recap+(a.recap===1?' bloco':' blocos')+' do recap':'')+((a.errIds||[]).length?' e '+(a.errIds||[]).length+' do caderno de erros':'')+'. O resto da aula e todo o seu progresso continuam iguais.',
+   [{id:'ok',label:'Desfazer',primary:true},{id:'cancel',label:'Cancelar'}]);
+  if(c!=='ok')return;
+  const drop=(k,list)=>{const set=new Set(list||[]);if(!set.size)return;
+    (l[k]||[]).forEach(x=>{if(set.has(x.id))delete S.items[lid+':'+({cards:'c',chunks:'k',listening:'l',exercises:'x'}[k]||'?')+':'+x.id]});
+    l[k]=(l[k]||[]).filter(x=>!set.has(x.id))};
+  drop('cards',a.ids&&a.ids.cards);drop('chunks',a.ids&&a.ids.chunks);drop('listening',a.ids&&a.ids.listening);drop('exercises',a.ids&&a.ids.exercises);
+  if(a.ids&&(a.ids.guide||[]).length){const g=new Set(a.ids.guide);l.guide=(l.guide||[]).filter(x=>!g.has(x.id))}
+  if(a.recap)l.recap=(l.recap||[]).slice(0,Math.max(0,(l.recap||[]).length-a.recap));
+  if(a.fala&&l.fala){['words','errors','natural'].forEach(k=>{const q=a.fala[k]||0;if(q)l.fala[k]=(l.fala[k]||[]).slice(0,Math.max(0,(l.fala[k]||[]).length-q))})}
+  if((a.errIds||[]).length){const es=new Set(a.errIds);S.errs=(S.errs||[]).filter(e=>{if(!es.has(e.id))return true;delete S.items['err:'+e.id];return false})}
+  l.addons.splice(i,1);saveLesson(l);toast('Ampliação desfeita.');openLesson(lid)}
+async function resetLesson(lid){const b=builtinLesson(lid);if(!b)return;
+  const c=await ask('Restaurar a aula original?','A aula volta exatamente como veio no app, sem nenhuma ampliação. Seu progresso nos itens originais continua. Itens que só existiam nas ampliações somem, e o que eles acrescentaram no caderno de erros continua lá, pra você apagar à mão se quiser.',
+   [{id:'ok',label:'Restaurar',primary:true},{id:'cancel',label:'Cancelar'}]);
+  if(c!=='ok')return;
+  const own=(lsGet('f27.lessons')||[]).filter(x=>x&&x.id!==lid);lsSet('f27.lessons',own);
+  addLesson(JSON.parse(JSON.stringify(b)),'app');
+  const keep=new Set();const l=L.get(lid);
+  [['cards','c'],['chunks','k'],['listening','l'],['exercises','x']].forEach(([k,p])=>(l[k]||[]).forEach(x=>keep.add(lid+':'+p+':'+x.id)));
+  Object.keys(S.items).forEach(k=>{if(k.indexOf(lid+':')===0&&!keep.has(k))delete S.items[k]});
+  S.upd=Date.now();save();if(typeof fbQueue==='function')fbQueue();
+  toast('Aula restaurada.');lessonTab='recap';openLesson(lid)}
 function saveLesson(l){const own=(lsGet('f27.lessons')||[]).filter(x=>x&&x.id!==l.id);
   own.push(JSON.parse(JSON.stringify(l)));lsSet('f27.lessons',own);L.set(l.id,l);S.upd=Date.now();save();if(typeof fbQueue==='function')fbQueue()}
 /* escrita */
@@ -1400,17 +1475,28 @@ async function pptxText(file){await loadZip();const z=await JSZip.loadAsync(file
   let out='';for(const n of slides){const i=num(n),notes='ppt/notesSlides/notesSlide'+i+'.xml';const nt=z.file(notes)?(await txt(notes)).replace(/^\d+$/gm,'').trim():'';
     out+='=== Slide '+i+' ===\n'+(await txt(n))+(nt?'\n[notas do slide] '+nt:'')+'\n\n'}
   return out.trim()}
+/* nomes de quem fala: "Victhoria:", "Speaker 2:", "<v Ana>" */
+function speakers(tr){const out={};String(tr||'').split('\n').forEach(l=>{
+  const m=l.match(/^\s*(?:<v\s+([^>]{1,40})>|([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 ._'-]{0,38}?)\s*:)\s*\S/);
+  const n=((m&&(m[1]||m[2]))||'').trim();
+  if(n&&n.length>1&&!/^https?$/i.test(n))out[n]=(out[n]||0)+1});
+  return Object.entries(out).filter(([,c])=>c>=2).sort((a,b)=>b[1]-a[1]).slice(0,6)}
+function myLines(tr,me){if(!me)return'';const re=new RegExp('^\\s*(?:<v\\s+)?'+me.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*(?:>|:)\\s*','i');
+  return String(tr||'').split('\n').filter(l=>re.test(l)).map(l=>l.replace(re,'').trim()).filter(Boolean).join('\n')}
 function cleanTranscript(s){return String(s||'').replace(/^WEBVTT.*$/m,'').split('\n').filter(l=>!/-->/.test(l)&&!/^\s*\d+\s*$/.test(l)).join('\n').replace(/\n{3,}/g,'\n\n').trim()}
-let NL={slides:'',name:'',tr:'',trName:''};
+let NL={slides:'',name:'',tr:'',trName:'',me:''};
 function nextLessonMeta(){const ls=lessons(),n=Math.max(0,...ls.map(l=>l.number||0))+1,c=(ls.slice(-1)[0]||{}).course||'WeHelpU · B2';
   const d=new Date(),iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   return{n,c,iso,id:(c.match(/[ABC][12]/)||['aula'])[0].toLowerCase()+'-'+String(n).padStart(2,'0')}}
-function lessonMaterial(){const tr=(NL.tr||'').trim();return'\n\nMATERIAL DA AULA (texto extraído dos slides, na ordem):\n"""\n'+NL.slides+'\n"""'+(tr?'\n\nTRANSCRIÇÃO DA AULA (conversa entre a aluna e a professora; pode ter erros de reconhecimento de voz):\n"""\n'+tr.slice(0,60000)+'\n"""':'')}
+function lessonMaterial(){const tr=(NL.tr||'').trim(),mine=NL.me?myLines(tr,NL.me):'';
+  return'\n\nMATERIAL DA AULA (texto extraído dos slides, na ordem):\n"""\n'+NL.slides+'\n"""'+
+   (tr?'\n\nTRANSCRIÇÃO DA AULA (pode ter erros de reconhecimento de voz):\n"""\n'+tr.slice(0,60000)+'\n"""':'')+
+   (mine?'\n\nSOMENTE AS FALAS DA ALUNA (linhas de "'+NL.me+'" na transcrição; use SÓ estas linhas para a seção "fala"):\n"""\n'+mine.slice(0,30000)+'\n"""':'')}
 function lessonPromptA(m){return'Você é uma professora de inglês experiente que transforma o material de uma aula num pacote de estudo para o app da aluna.\n\n'+ctxLine()+'\n\nTAREFA (parte 1 de 2): crie o RECAP e o GUIA desta aula.'+lessonMaterial()+
  '\n\nRETORNE este JSON:\n{\n "id": "'+m.id+'", "course": "'+m.c+'", "number": '+m.n+', "date": "'+m.iso+'",\n "title": "título da aula, como aparece nos slides",\n "summary": "1 frase em português sobre do que foi a aula",\n "recap": [ {"h": "título da seção", "p": ["parágrafo"], "list": ["item"]} ],\n "guide": [ {"id": "slug-curto", "h": "nome do tópico", "sub": "a ideia em poucas palavras", "blocks": [\n   {"t": "p", "text": "explicação"},\n   {"t": "formula", "text": "estrutura, ex.: had been + verbo-ing"},\n   {"t": "ex", "en": "exemplo em inglês", "pt": "tradução", "note": "observação opcional"},\n   {"t": "defs", "items": [{"t": "termo", "d": "explicação", "ex": "exemplo"}]},\n   {"t": "tip", "text": "dica"},\n   {"t": "warn", "wrong": "frase errada", "right": "frase certa", "text": "por quê"},\n   {"t": "list", "items": ["item"]} ]} ]\n}\n\nREGRAS:\n- recap: em português, de 4 a 6 seções curtas. A última seção se chama exatamente "Pra chegar falando na próxima aula" e tem 3 perguntas em português para ela pensar e responder falando.\n- guide: comece com um tópico de visão geral da aula. Depois, um tópico para CADA assunto que aparece nos slides (cada ponto de gramática, cada grupo de vocabulário, cada expressão importante). Não pule nenhum assunto dos slides.\n- Em cada tópico do guia: explique a LÓGICA (por que o inglês faz assim), mostre a estrutura (formula), dê de 2 a 4 exemplos com tradução, compare com o português e mostre pelo menos 1 erro comum de brasileiros (warn).\n- Os "id" dos tópicos são curtos, em minúsculas, sem espaços (ex.: "past-perfect", "sequencers").\n- Tudo que é explicação fica em português; exemplos em inglês.'+JSON_RULES}
 function lessonPromptB(m,topics){const tr=(NL.tr||'').trim();return'Você é uma professora de inglês experiente que transforma o material de uma aula num pacote de estudo para o app da aluna.\n\n'+ctxLine()+'\n\nTAREFA (parte 2 de 2): crie os CARTÕES, CHUNKS, FRASES DE DITADO e EXERCÍCIOS desta aula'+(tr?', e a seção "Da sua fala" a partir da transcrição':'')+'.'+lessonMaterial()+
  '\n\nTÓPICOS DO GUIA JÁ CRIADOS (use estes ids no campo "topic" dos exercícios): '+(topics.length?topics.map(t=>t.id+' ('+t.h+')').join('; '):'nenhum')+
- '\n\nRETORNE este JSON:\n{\n "cards": [ {"id": "slug", "en": "palavra ou expressão em inglês", "pt": "significado em português", "ex": "frase curta de exemplo em inglês", "note": "dica opcional", "lvl": "B2"} ],\n "chunks": [ {"id": "k01", "en": "chunk em minúsculas", "pt": "significado", "ex": "frase em inglês que contém o chunk exatamente igual", "expt": "tradução da frase", "use": "quando usar, em português", "dist": ["palavra que confunde", "outra"], "lvl": "B2"} ],\n "listening": [ {"id": "s01", "en": "frase curta em inglês", "pt": "tradução natural", "lvl": "B1"} ],\n "exercises": [\n  {"id": "e01", "type": "choice", "skill": "gram", "prompt": "frase com ___ no lugar da resposta", "options": ["opção A", "opção B", "opção C"], "answer": 0, "explain": "por que é essa, em português", "pt": "tradução da frase completa e correta", "topic": "id-do-topico", "lvl": "B2"},\n  {"id": "e02", "type": "fill", "skill": "gram", "prompt": "frase com ___ e, entre parênteses, APENAS o verbo no infinitivo sem to, assim: (sleep)", "answers": ["resposta aceita", "outra forma aceita"], "explain": "...", "pt": "...", "topic": "...", "lvl": "B2"},\n  {"id": "e03", "type": "fix", "skill": "voc", "prompt": "frase com UM erro", "answers": ["a frase inteira corrigida"], "explain": "...", "pt": "...", "topic": "...", "lvl": "B2"},\n  {"id": "w01", "type": "write", "prompt": "Nome curto: o que ela deve escrever (5 a 7 frases)", "criteria": ["o que o texto precisa ter", "outro critério"]}\n ],\n "fala": {\n  "words": [ {"en": "palavra ou expressão em que ela travou ou que perguntou", "pt": "tradução", "ctx": "trecho da aula onde apareceu"} ],\n  "errors": [ {"w": "o que ela disse errado (em inglês)", "r": "a forma certa", "x": "explicação curta em português", "c": "categoria curta, ex.: Past perfect"} ],\n  "natural": [ {"w": "frase dela que soou traduzida do português", "r": "como um nativo diria", "x": "por quê, em português"} ]\n }\n}\n\nREGRAS:\n- cards: de 20 a 25. Só palavras, expressões e frases úteis da aula (nada de comparações tipo "X × Y"). Inclua os falsos cognatos que aparecerem.\n- chunks: de 12 a 15 blocos prontos (3 a 6 palavras) que aparecem ou combinam com a aula. O "ex" precisa conter o "en" exatamente igual. "dist" são 2 palavras que confundem com as do chunk.\n- listening: de 12 a 15 frases CURTAS (4 a 8 palavras) com o vocabulário e a gramática da aula.\n- exercises: de 16 a 20 misturando choice, fill e fix, todos com "explain", "pt", "topic" e "skill", mais 1 exercício "write" no fim. Em "choice", "answer" é a posição da opção certa, começando em 0.\n- OBRIGATÓRIO: o campo "skill" vale "gram" (gramática: tempos verbais, preposições, artigos, ordem das palavras, concordância) ou "voc" (vocabulário: sentido da palavra, colocação, chunk, falso cognato, phrasal verb). Faça PELO MENOS 6 exercícios "gram" e PELO MENOS 6 exercícios "voc" nesta aula, mesmo que o material pareça puxar só para um lado. Os de vocabulário devem usar as palavras e os chunks que você criou acima.\n- Nos exercícios "fill", os parênteses só podem conter o verbo no infinitivo sem to. NUNCA escreva a resposta conjugada dentro dos parênteses nem em outro lugar da frase.\n- lvl: nível CEFR (A2, B1, B2, C1 ou C2) de cada item.\n'+(tr?'- fala: leia a transcrição com atenção e procure SOMENTE o que a ALUNA falou (não a professora). Liste: palavras em que ela travou, hesitou ou pediu tradução; erros dela (inclusive os que a professora corrigiu); frases dela que soaram traduzidas do português. Até 12 itens em cada lista. Essas palavras também devem entrar nos cards.':'- fala: não há transcrição, então deixe as três listas vazias: {"words": [], "errors": [], "natural": []}.')+JSON_RULES}
+ '\n\nRETORNE este JSON:\n{\n "cards": [ {"id": "slug", "en": "palavra ou expressão em inglês", "pt": "significado em português", "ex": "frase curta de exemplo em inglês", "note": "dica opcional", "lvl": "B2"} ],\n "chunks": [ {"id": "k01", "en": "chunk em minúsculas", "pt": "significado", "ex": "frase em inglês que contém o chunk exatamente igual", "expt": "tradução da frase", "use": "quando usar, em português", "dist": ["palavra que confunde", "outra"], "lvl": "B2"} ],\n "listening": [ {"id": "s01", "en": "frase curta em inglês", "pt": "tradução natural", "lvl": "B1"} ],\n "exercises": [\n  {"id": "e01", "type": "choice", "skill": "gram", "prompt": "frase com ___ no lugar da resposta", "options": ["opção A", "opção B", "opção C"], "answer": 0, "explain": "por que é essa, em português", "pt": "tradução da frase completa e correta", "topic": "id-do-topico", "lvl": "B2"},\n  {"id": "e02", "type": "fill", "skill": "gram", "prompt": "frase com ___ e, entre parênteses, APENAS o verbo no infinitivo sem to, assim: (sleep)", "answers": ["resposta aceita", "outra forma aceita"], "explain": "...", "pt": "...", "topic": "...", "lvl": "B2"},\n  {"id": "e03", "type": "fix", "skill": "voc", "prompt": "frase com UM erro", "answers": ["a frase inteira corrigida"], "explain": "...", "pt": "...", "topic": "...", "lvl": "B2"},\n  {"id": "w01", "type": "write", "prompt": "Nome curto: o que ela deve escrever (5 a 7 frases)", "criteria": ["o que o texto precisa ter", "outro critério"]}\n ],\n "fala": {\n  "words": [ {"en": "palavra ou expressão em que ela travou ou que perguntou", "pt": "tradução", "ctx": "trecho da aula onde apareceu"} ],\n  "errors": [ {"w": "o que ela disse errado (em inglês)", "r": "a forma certa", "x": "explicação curta em português", "c": "categoria curta, ex.: Past perfect"} ],\n  "natural": [ {"w": "frase dela que soou traduzida do português", "r": "como um nativo diria", "x": "por quê, em português"} ]\n }\n}\n\nREGRAS:\n- cards: de 20 a 25. Só palavras, expressões e frases úteis da aula (nada de comparações tipo "X × Y"). Inclua os falsos cognatos que aparecerem.\n- chunks: de 12 a 15 blocos prontos (3 a 6 palavras) que aparecem ou combinam com a aula. O "ex" precisa conter o "en" exatamente igual. "dist" são 2 palavras que confundem com as do chunk.\n- listening: de 12 a 15 frases CURTAS (4 a 8 palavras) com o vocabulário e a gramática da aula.\n- exercises: de 16 a 20 misturando choice, fill e fix, todos com "explain", "pt", "topic" e "skill", mais 1 exercício "write" no fim. Em "choice", "answer" é a posição da opção certa, começando em 0.\n- OBRIGATÓRIO: o campo "skill" vale "gram" (gramática: tempos verbais, preposições, artigos, ordem das palavras, concordância) ou "voc" (vocabulário: sentido da palavra, colocação, chunk, falso cognato, phrasal verb). Faça PELO MENOS 6 exercícios "gram" e PELO MENOS 6 exercícios "voc" nesta aula, mesmo que o material pareça puxar só para um lado. Os de vocabulário devem usar as palavras e os chunks que você criou acima.\n- Nos exercícios "fill", os parênteses só podem conter o verbo no infinitivo sem to. NUNCA escreva a resposta conjugada dentro dos parênteses nem em outro lugar da frase.\n- lvl: nível CEFR (A2, B1, B2, C1 ou C2) de cada item.\n'+(tr&&NL.me?'- fala: use SOMENTE o bloco "SOMENTE AS FALAS DA ALUNA". Liste: palavras em que ela travou, hesitou ou pediu tradução; erros de inglês dela (inclusive os que a professora corrigiu); frases dela que soaram traduzidas do português. Até 12 itens em cada lista.\n- REGRA DURA da seção fala: só entra o que está escrito nas falas dela, copiado literalmente no campo "w". Se você não tiver certeza de que ela disse aquilo, não escreva. É melhor devolver as listas vazias do que inventar um erro que ela não cometeu. Não conte como erro o que for falha do reconhecimento de voz (palavra cortada, nome próprio errado, pontuação).':'- fala: deixe as três listas vazias: {"words": [], "errors": [], "natural": []}. Não invente nada para essa seção.')+JSON_RULES}
 function checkA(t){const o=jparse(t);if(!o)return'A resposta não é um JSON que eu consiga ler. Talvez tenha vindo cortada no meio.';if(!o.title)return'Faltou o "title" da aula.';
   if(!Array.isArray(o.recap)||!o.recap.length)return'Faltou o "recap".';if(!Array.isArray(o.guide)||!o.guide.length)return'Faltou o "guide" (os tópicos explicados).';return true}
 function skillOf(d){const sk=String(d&&d.skill||'').toLowerCase();
@@ -1432,8 +1518,16 @@ function openNewLesson(){openSheet('Nova aula');
    '<p class="sm" id="nlinfo">'+(NL.slides?esc(NL.name)+' · '+(NL.slides.split('=== Slide').length-1)+' slides lidos':'')+'</p>'+
    '<label class="f">2. Transcrição da aula (opcional)<input type="file" id="nltr" accept=".txt,.vtt,.srt,text/plain"></label>'+
    '<textarea id="nlnotes" style="min-height:120px;font-size:16px" placeholder="…ou cole aqui o texto da transcrição (no Gravador do iPhone: abra a gravação › Transcrição › copiar)">'+esc(NL.tr||'')+'</textarea>'+
-   '<p class="mute sm">Com a transcrição, o app cria a seção "Da sua fala": palavras em que você travou, seus erros com a forma certa e frases que soaram traduzidas do português.</p><div id="nlstat"></div>',
+   '<div id="mepick">'+mePicker(NL.tr)+'</div><div id="nlstat"></div>',
    '<button class="btn w" data-a="nlgo" id="nlgo"'+(NL.slides?'':' disabled')+'>Criar aula</button><button class="lnk" data-a="paste" data-v="import" style="text-align:center;padding:4px 0;min-height:36px">Já tenho o JSON da aula</button>')}
+let meT=0;
+function refreshMe(){const d=$('#mepick');if(d){d.innerHTML=mePicker(NL.tr);const g=$('#nlgo');if(g)g.disabled=!NL.slides}}
+function mePicker(tr){const sp=speakers(tr||'');
+  if(!String(tr||'').trim())return'<p class="mute sm">Com a transcrição, o app cria a seção "Da sua fala": palavras em que você travou, seus erros com a forma certa e frases que soaram traduzidas do português.</p>';
+  if(!sp.length)return'<div class="warnb"><b>A transcrição não diz quem está falando</b><p>Sem isso eu não consigo separar a sua fala da fala da professora, e prefiro não adivinhar. A aula vai ser criada normalmente, só sem a seção "Da sua fala". Se o seu gravador tiver a opção de marcar os participantes, exporte com ela ligada.</p></div>';
+  return'<div class="f"><span>Qual desses nomes é você?</span><div class="seg" role="group" style="margin-top:6px">'+
+   sp.map(([n,c])=>'<button data-a="nlme" data-v="'+esc(n)+'" aria-pressed="'+(NL.me===n)+'">'+esc(n)+' <span class="mute sm">('+c+')</span></button>').join('')+
+   '</div></div>'+(NL.me?'<p class="mute sm">Vou ler só as falas de '+esc(NL.me)+' pra montar a seção "Da sua fala".</p>':'<p class="mute sm">Escolha o seu nome pra eu montar a seção "Da sua fala". Sem isso, crio a aula sem essa seção.</p>')}
 function importLesson(raw){const o=typeof raw==='string'?jparse(raw):raw;if(!o)return 0;
   const list=(Array.isArray(o)?o:[o]).map(x=>addLesson(x,'local')).filter(Boolean);if(!list.length)return 0;
   const loc=(lsGet('f27.lessons')||[]).filter(x=>!list.some(l=>l.id===x.id));lsSet('f27.lessons',loc.concat(list.map(({src,...l})=>l)));
@@ -1761,6 +1855,10 @@ recap:v=>startRecap(v),
 recapgo:()=>{if(!recapCtx)return;const l=L.get(recapCtx.lid);if(!l)return;const list=recapList(l);if(!list.length){recapDone();toast('Recap registrado.');closeSheet();return}closeSheet();startSession('recap',list)},
 retro:v=>openRetro(v),
 errlist:()=>openErrList(),
+aundo:v=>{const[a,b]=String(v).split('|');undoAddon(a,b)},
+lreset:v=>resetLesson(v),
+nlme:v=>{NL.me=NL.me===v?'':v;refreshMe()},
+mme:v=>{ME2=ME2===v?'':v;const d=$('#mepick2');if(d)d.innerHTML=mePicker2(($('#mtr')||{}).value||'')},
 lexpand:(v,b)=>expandLesson(v,b),
 newcard:()=>openNewCard(),
 ncai:(v,b)=>newCardAI(b),
@@ -1842,13 +1940,15 @@ document.addEventListener('keydown',e=>{
 let dT=0;
 document.addEventListener('change',async e=>{if(e.target.id==='bkin'){const f=e.target.files&&e.target.files[0];if(!f)return;const o=jparse(await f.text());if(!o||!(o.state||o.items)){toast('Esse arquivo não parece um backup do app.');return}
   const c=await ask('Restaurar este backup?','O progresso atual deste aparelho será substituído pelo do arquivo'+(o.at?' (de '+new Date(o.at).toLocaleDateString('pt-BR')+')':'')+'.',[{id:'ok',label:'Restaurar',primary:true},{id:'no',label:'Cancelar'}]);if(c==='ok'&&restoreBackup(o)){toast('Backup restaurado.');render()}e.target.value='';return}
-  if(e.target.id==='nltr'){const f=e.target.files&&e.target.files[0];if(f){const tx=await f.text();NL.tr=cleanTranscript(tx);const ta=$('#nlnotes');if(ta)ta.value=NL.tr;toast('Transcrição carregada: '+NL.tr.split(/\s+/).length+' palavras')}return}if(e.target.id!=='nlfile')return;const f=e.target.files&&e.target.files[0];if(!f)return;const info=$('#nlinfo');info.textContent='Lendo os slides…';
+  if(e.target.id==='nltr'){const f=e.target.files&&e.target.files[0];if(f){const tx=await f.text();NL.tr=cleanTranscript(tx);const ta=$('#nlnotes');if(ta)ta.value=NL.tr;refreshMe();toast('Transcrição carregada: '+NL.tr.split(/\s+/).length+' palavras')}return}if(e.target.id!=='nlfile')return;const f=e.target.files&&e.target.files[0];if(!f)return;const info=$('#nlinfo');info.textContent='Lendo os slides…';
   try{NL=Object.assign(NL,{slides:await pptxText(f),name:f.name});info.textContent=f.name+' · '+(NL.slides.split('=== Slide').length-1)+' slides lidos';$('#nlgo').disabled=!NL.slides}
   catch(err){NL.slides='';NL.name='';info.textContent='Não consegui ler esse arquivo. Confira se é um .pptx.'}});
 document.addEventListener('input',e=>{const id=e.target.id;
   if(id==='heard')$('#lcheck').disabled=!e.target.value.trim();
   else if(id==='ans'){const c=$('#excheck');if(c)c.disabled=!e.target.value.trim()}
   else if(id==='q'){search=e.target.value;const cards=items().filter(i=>i.kind==='card'&&(filter==='all'||i.l.id===filter)&&(!search||norm(i.d.en+' '+i.d.pt).includes(norm(search))));$('#cardlist').innerHTML=cardList(cards)}
+  else if(id==='nlnotes'){clearTimeout(meT);meT=setTimeout(()=>{NL.tr=cleanTranscript($('#nlnotes').value||'');refreshMe()},500)}
+  else if(id==='mtr'){clearTimeout(meT);meT=setTimeout(()=>{const d=$('#mepick2');if(d)d.innerHTML=mePicker2(($('#mtr')||{}).value||'')},500)}
   else if(id==='wtext'){const cb=$('#critbar');if(cb&&cb.classList.contains('open')&&!cb.dataset.auto){cb.dataset.auto='1';cb.classList.remove('open')}updateKit();const w=$('#wwc');if(w)w.textContent=wordCount(e.target.value)+' palavras';const s=$('#wsaved');if(s)s.textContent='Salvando…';clearTimeout(dT);dT=setTimeout(saveDraft,700)}});
 
 
