@@ -775,8 +775,8 @@ ajustes(){const stp=(k,t,s)=>'<div class="set"><span><b>'+t+'</b><br><span class
   '<div class="sec"><h2>Meta de escrita</h2><div class="box">'+stp('mwk','Microescritas','por semana')+'<p class="mute sm">Cada semana o app cria microescritas novas, variando o gênero: história, mensagem, e-mail, opinião, crítica e relato de viagem.</p></div></div>'+
   '<div class="sec"><h2>Ritmo diário</h2><div class="box">'+stp('nc','Cartões novos','por dia')+stp('nk','Chunks novos','por dia')+stp('nl','Frases de ditado novas','por dia')+stp('nx','Exercícios novos','por dia')+stp('ne','Erros do caderno novos','por dia')+'<p class="mute sm">As revisões não têm limite: o que vence no dia sempre aparece.</p></div></div>'+
   '<div class="sec"><h2>Inteligência artificial</h2><div class="box"><p>O app usa IA pra criar aulas, textos de leitura e treinos, corrigir textos e checar significados.</p><div class="seg full" style="grid-template-columns:1fr 1fr" role="group" aria-label="Como usar IA"><button data-a="aimode" data-v="auto" aria-pressed="'+(S.set.aimode!=='paste')+'">Gemini automático</button><button data-a="aimode" data-v="paste" aria-pressed="'+(S.set.aimode==='paste')+'">Sempre copiar e colar</button></div><p class="mute sm">'+(S.set.aimode==='paste'?'O app sempre te dá o pedido pronto pra colar em qualquer IA, e um campo pra colar a resposta.':'O app tenta o Gemini primeiro. Se ele falhar, aparece um aviso com a opção de copiar e colar em qualquer IA gratuita.')+'</p>'+
-  '<label class="f">Chave grátis da API do Gemini<input type="text" id="gk" value="'+esc(gkey())+'" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…" style="font-size:15px"></label>'+
-  '<p class="mute sm">Crie em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. A chave fica só neste aparelho.'+(inClaude()?' Aqui dentro do Claude o navegador bloqueia o acesso a outros sites, então o Gemini só funciona quando o app estiver hospedado fora (no GitHub Pages, por exemplo).':'')+'</p>'+
+  '<label class="f">Chave grátis da API do Gemini<input type="text" id="gk" value="'+esc(gkey())+'" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AQ.…" style="font-size:15px"></label>'+
+  '<p class="mute sm">Crie em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. A chave de hoje começa com AQ. (antes era AIza). A chave fica só neste aparelho.'+(inClaude()?' Aqui dentro do Claude o navegador bloqueia o acesso a outros sites, então o Gemini só funciona quando o app estiver hospedado fora (no GitHub Pages, por exemplo).':'')+'</p>'+
   '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small soft" data-a="gsave">Salvar chave</button>'+(gkey()?'<button class="btn small soft" data-a="gtest">Testar</button>':'')+'</div></div></div>'+
   '<div class="sec"><h2>Backup</h2><div class="box"><p>'+(FB.user?'Seu progresso já vai pra nuvem sozinho. O arquivo é uma cópia extra de segurança.':'Salve uma cópia do seu progresso uma vez por semana. No iPhone, escolha "Salvar em Arquivos" › iCloud Drive.')+'</p><p class="mute sm">'+(S.lastBk?'Último backup: '+fmtDay(S.lastBk):'Você ainda não fez nenhum backup.')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-a="bkfile">Salvar backup</button><label class="btn small soft" style="cursor:pointer">Restaurar de arquivo<input type="file" id="bkin" accept=".json,application/json" style="display:none"></label></div><div style="display:flex;gap:14px;flex-wrap:wrap"><button class="lnk" data-a="copy" data-v="backup" style="padding:0;min-height:36px">Copiar como texto</button><button class="lnk" data-a="paste" data-v="restore" style="padding:0;min-height:36px">Colar backup em texto</button></div></div></div></div>'}
 };
@@ -1035,16 +1035,29 @@ function openPortfolio(){openSheet('Portfólio');const ts=writeTasks().filter(t=
    (ts.length?'<div class="list">'+ts.map(({t,d})=>{const lv=taskLevels(t.key);return'<button class="topic" data-a="write" data-v="'+esc(t.key)+'"><b>'+esc(t.gn)+'</b><span class="pill '+(d.fb.length?'firm':'learn')+'" style="grid-row:span 2">'+(lv.l1?esc(lv.l1)+(lv.l2?' → '+esc(lv.l2):''):d.fb.length?'corrigido':'rascunho')+'</span><small>'+esc(t.d.prompt.slice(0,70))+(t.d.prompt.length>70?'…':'')+'</small></button>'}).join('')+'</div>':'<p class="empty">Seus textos aparecem aqui.</p>'),'')}
 async function gemini(prompt,opts){opts=opts||{};const key=gkey();if(!key)throw{code:'nokey'};
   const models=[...new Set([S.set.gmodel,'gemini-flash-latest','gemini-3.6-flash','gemini-3.5-flash-lite'].filter(Boolean))];let last={code:'net'};
-  for(const m of models){let r;
-    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),opts.long?300000:60000);
-    try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(Object.assign({contents:[{parts:[{text:prompt}]}]},opts.json?{generationConfig:{responseMimeType:'application/json'}}:{}))})}
-    catch(e){clearTimeout(tm);throw{code:e&&e.name==='AbortError'?'timeout':'net'}}clearTimeout(tm);
-    const j=await r.json().catch(()=>({}));
-    if(r.status===404){last={code:'model'};continue}
-    if(!r.ok)throw{code:r.status===429?'quota':(r.status===400||r.status===401||r.status===403)?'key':'http'};
-    const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');if(!txt)throw{code:'empty'};
-    if(S.set.gmodel!==m){S.set.gmodel=m;save()}return txt}
+  for(const m of models){const o=await gcall(m,prompt,opts,key);if(o.ok)return o.txt;if(o.err.code==='model'){last=o.err;continue}throw o.err}
+  const alt=await gpick(key);
+  if(alt&&models.indexOf(alt)<0){const o=await gcall(alt,prompt,opts,key);if(o.ok)return o.txt;if(o.err.code!=='model')throw o.err;last=o.err}
   throw last}
+async function gcall(m,prompt,opts,key){let r;
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),opts.long?300000:60000);
+  try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(Object.assign({contents:[{parts:[{text:prompt}]}]},opts.json?{generationConfig:{responseMimeType:'application/json'}}:{}))})}
+  catch(e){clearTimeout(tm);return{ok:false,err:{code:e&&e.name==='AbortError'?'timeout':'net',detail:(e&&e.message)||'fetch falhou',model:m}}}
+  clearTimeout(tm);
+  const j=await r.json().catch(()=>({}));
+  const msg=(j&&j.error&&j.error.message)||('HTTP '+r.status),st=(j&&j.error&&j.error.status)||'';
+  if(r.status===404)return{ok:false,err:{code:'model',detail:msg,status:r.status,model:m}};
+  if(!r.ok)return{ok:false,err:{code:r.status===429?'quota':(r.status===400||r.status===401||r.status===403)?'key':'http',detail:msg,status:r.status,gstatus:st,model:m}};
+  const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+  if(!txt){const fr=((j.candidates||[])[0]||{}).finishReason||'';return{ok:false,err:{code:'empty',detail:'resposta vazia'+(fr?' ('+fr+')':''),model:m}}}
+  if(S.set.gmodel!==m){S.set.gmodel=m;save()}
+  return{ok:true,txt}}
+async function gpick(key){try{
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models',{headers:{'x-goog-api-key':key}});
+  if(!r.ok)return'';const j=await r.json();
+  const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).indexOf('generateContent')>=0).map(m=>(m.name||'').replace(/^models\//,'')).filter(Boolean);
+  return ms.find(n=>/flash/.test(n)&&!/thinking|image|tts|live|preview/.test(n))||ms.find(n=>/flash/.test(n))||ms[0]||''
+}catch(e){return''}}
 function openPaste(mode){openSheet(mode==='import'?'Colar aula':'Restaurar backup');
   put('<p class="mute">'+(mode==='import'?'Cole aqui o JSON da aula que o chatbot gerou.':'Cole o backup que você copiou. Ele substitui o progresso atual.')+'</p><textarea id="paste" style="min-height:300px;font-size:14px;font-family:ui-monospace,monospace" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>',
    '<button class="btn w" data-a="dopaste" data-v="'+mode+'">'+(mode==='import'?'Adicionar aula':'Restaurar')+'</button>')}
@@ -1067,6 +1080,18 @@ function ask(title,text,buttons){return new Promise(res=>{
   $('#mbtns').innerHTML=buttons.map(b=>'<button class="btn w '+(b.primary?'':'soft')+'" data-m="'+b.id+'">'+esc(b.label)+'</button>').join('');
   modal.classList.add('open');const first=$('#mbtns button');if(first)first.focus();
   modal.onclick=e=>{const b=e.target.closest('[data-m]');if(!b&&e.target!==modal)return;modal.classList.remove('open');modal.onclick=null;res(b?b.dataset.m:'cancel')}})}
+function gline(e){e=e||{};return'codigo='+(e.code||'?')+(e.status?' http='+e.status:'')+(e.gstatus?' '+e.gstatus:'')+(e.model?' modelo='+e.model:'')+(e.detail?'\n'+e.detail:'')+'\norigem='+location.origin+' chave='+(gkey()?gkey().slice(0,4)+'…('+gkey().length+')':'vazia')}
+function gfix(e){e=e||{};
+  if(e.code==='net')return location.protocol==='file:'?'O app está aberto como arquivo no aparelho. Abra pelo endereço do GitHub Pages (https://…github.io/…).':'Confira a internet. Se estiver numa rede do trabalho ou com VPN, ela pode estar bloqueando o Google.';
+  if(e.code==='key')return'Abra a chave em Ajustes e confira se copiou ela inteira, sem espaço no começo ou no fim. Chaves novas começam com AQ. e isso está certo.';
+  if(e.code==='model')return'A sua chave não dá acesso a nenhum modelo que eu conheço. Me manda os detalhes abaixo.';
+  if(e.code==='quota')return'Espere um pouco e tente de novo. Enquanto isso, use o copiar e colar.';
+  if(e.code==='timeout')return'A resposta demorou demais. Tente de novo.';
+  return'Me manda os detalhes abaixo que eu ajusto.'}
+let GDIAG='';
+function gdiag(title,text,detail){GDIAG=detail||'';openSheet(title);
+  put('<p style="white-space:pre-wrap">'+esc(text)+'</p>'+(detail?'<label class="f">Detalhes técnicos<textarea readonly id="gdet" style="min-height:150px;font-size:13px;font-family:ui-monospace,monospace">'+esc(detail)+'</textarea></label>':''),
+   (detail?'<button class="btn w soft" data-a="gcopydiag">Copiar detalhes</button>':'')+'<button class="btn w" data-a="close">Fechar</button>')}
 const WHY={nokey:'Você ainda não colocou a chave do Gemini em Ajustes.',key:'A chave do Gemini foi recusada. Confira se ela está certa em Ajustes.',quota:'O limite grátis do Gemini acabou por agora. Ele volta sozinho mais tarde.',
   net:'Não consegui me conectar ao Gemini. Pode ser a internet, ou o app está aberto num lugar que bloqueia outros sites.',model:'Nenhum modelo do Gemini respondeu.',empty:'O Gemini respondeu vazio.',http:'O Gemini deu um erro inesperado.',timeout:'O Gemini demorou demais pra responder.',bad:'O Gemini respondeu, mas num formato que o app não entendeu.'};
 /* JSON tolerante: tira bloco de código, texto em volta, aspas curvas fora do lugar e vírgulas sobrando */
@@ -1489,7 +1514,12 @@ wcmp:()=>compareWriting(),
 portfolio:()=>openPortfolio(),
 fbdel:v=>{const k=body.dataset.wkey,d=wd(k);d.fb.splice(+v,1);putDraft(k,d);save();openWrite(k)},
 gsave:()=>{const v=($('#gk').value||'').trim();try{v?localStorage.setItem('f27.gkey',v):localStorage.removeItem('f27.gkey')}catch(e){}toast(v?'Chave salva neste aparelho.':'Chave removida.');render()},
-gtest:async(v,b)=>{b.disabled=true;try{const r=await gemini('Responda só com: OK');toast('Gemini funcionando: '+r.trim().slice(0,20))}catch(e){toast(e.code==='key'?'Chave inválida.':e.code==='quota'?'Limite grátis atingido por agora.':'Não consegui conectar daqui.')}b.disabled=false},
+gcopydiag:()=>copyText(GDIAG),
+gtest:async(v,b)=>{b.disabled=true;
+  if(inClaude()){b.disabled=false;gdiag('Aqui dentro do Claude não dá pra testar','O navegador do Claude bloqueia o acesso a outros sites. O Gemini só funciona no app hospedado (GitHub Pages). Abra o site pelo link do GitHub e teste por lá.','');return}
+  try{const r=await gemini('Responda só com: OK');gdiag('Gemini funcionando','Resposta: '+r.trim().slice(0,40)+'\n\nModelo em uso: '+(S.set.gmodel||'–'),'')}
+  catch(e){gdiag('O teste falhou',(WHY[e.code]||'Não consegui conectar.')+'\n\n'+gfix(e),gline(e))}
+  b.disabled=false},
 copy:v=>copyText(v==='prompt'?lessonPromptA(nextLessonMeta()):JSON.stringify({app:'fluent27',state:S,texts:TX(),lessons:lessons().filter(l=>l.src!=='app').map(({src,...l})=>l)})),
 paste:v=>openPaste(v),
 dopaste:v=>doPaste(v)};
