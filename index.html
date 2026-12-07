@@ -305,6 +305,7 @@ input[type=file]::file-selector-button{font:700 15px Figtree,sans-serif;min-heig
 .ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .ladder span{text-align:center;padding:6px 0;border-radius:10px;font-weight:800;font-size:13px;background:rgba(255,255,255,.14)}
 .ladder span.past{background:rgba(255,255,255,.35)}.ladder span.on{background:#fff;color:var(--co)}
+.errdrop{display:block;width:100%;text-align:center;color:var(--mute);padding:6px 0;min-height:40px;margin-top:4px;font-size:13.5px}
 .row.addon{grid-template-columns:1fr auto}.row.addon small{grid-column:1/-1}
 .co .exs{font-size:13.5px;color:var(--mute);border-left:2px solid var(--line);padding-left:8px;margin-top:4px}
 .critbar{border:1px solid var(--line);border-radius:14px;margin:0 0 12px;overflow:hidden;background:var(--card)}
@@ -465,11 +466,18 @@ try{JSON.parse($('#builtin').textContent).forEach(o=>addLesson(o,'app'))}catch(e
 (lsGet('f27.lessons')||[]).forEach(o=>addLesson(o,'local'));
 const lessons=()=>[...L.values()].sort((a,b)=>(a.number-b.number)||a.id.localeCompare(b.id));
 const lessonTag=l=>(l.course?l.course+' · ':'')+(l.number?'Aula '+l.number:'')+(l.date?' · '+l.date:'');
-function items(){const out=[];for(const l of lessons()){
-  l.cards.forEach(d=>out.push({key:l.id+':c:'+d.id,kind:'card',l,d}));
+function dirOn(w){const d=S.set.dir||'both';return d==='both'||d===w}
+function items(){const out=[],en=dirOn('en'),pt=dirOn('pt');for(const l of lessons()){
+  l.cards.forEach(d=>{if(en)out.push({key:l.id+':c:'+d.id,kind:'card',l,d});
+    if(pt&&d.pt)out.push({key:l.id+':cr:'+d.id,kind:'card',rev:1,l,d})});
   l.chunks.forEach(d=>out.push({key:l.id+':k:'+d.id,kind:'chunk',l,d}));
   l.listening.forEach(d=>out.push({key:l.id+':l:'+d.id,kind:'listen',l,d}));
-  l.exercises.forEach(d=>out.push({key:l.id+':x:'+d.id,kind:d.type==='write'?'write':'ex',l,d}))}return out.concat(errItems(),etItems(),(S.mycards||[]).map(c=>({key:'my:'+c.id,kind:'card',l:{id:'_my',title:'Minhas palavras',course:'',guide:[]},d:c})))}
+  l.exercises.forEach(d=>{if(d.type==='write'){out.push({key:l.id+':x:'+d.id,kind:'write',l,d});return}
+    if(en)out.push({key:l.id+':x:'+d.id,kind:'ex',l,d});
+    if(pt){const r=revEx(l,d);if(r)out.push({key:l.id+':xr:'+d.id,kind:'ex',l,d:r})}})}
+  const my=(S.mycards||[]).flatMap(c=>{const a=[];if(en)a.push({key:'my:'+c.id,kind:'card',l:{id:'_my',title:'Minhas palavras',course:'',guide:[]},d:c});
+    if(pt&&c.pt)a.push({key:'my:cr:'+c.id,kind:'card',rev:1,l:{id:'_my',title:'Minhas palavras',course:'',guide:[]},d:c});return a});
+  return out.concat(errItems(),etItems(),my)}
 
 /* ---------- progresso ---------- */
 const DEF={v:3,upd:0,items:{},days:{},drafts:{},done:{},xp:{},ok:{},secs:{},mp:{},ec:{},errs:[],wl:[],ach:{},la:{},rc:{},rcd:[],best:0,perfect:0,errfix:0,nt:{day:0,c:0,k:0,l:0,x:0,e:0},set:{voice:'claude',accent:'en-US',nc:10,nk:5,nl:5,nx:6,ne:5,goal:50,rga:3,rgw:1,mwk:3,tm:0,rate:1,aimode:'auto'}};
@@ -543,6 +551,11 @@ function diff(target,typed){const tok=s=>s.split(/\s+/).filter(Boolean).flatMap(
     else{if(tw[i].w)out.push('<span class="miss">'+W(tw[i])+'</span>');i++}}
   return{html:out.join(' '),acc:n?hit/n:0}}
 const sameAny=(v,list)=>list.some(a=>norm(a)===norm(v));
+/* tradução: aceita variação pequena e mostra palavra por palavra o que diferiu */
+function matchTr(v,list){let best={acc:-1};(list||[]).forEach(a=>{if(norm(a)===norm(v)){best={acc:1,ref:a,html:esc(a),exact:true};return}
+  if(best.exact)return;const d=diff(a,v);if(d.acc>best.acc)best={acc:d.acc,ref:a,html:d.html}});
+  if(best.acc<0)return{ok:false,acc:0,ref:'',html:''};
+  return{ok:best.acc>=0.9,acc:best.acc,ref:best.ref,html:best.html,exact:!!best.exact}}
 
 /* ---------- progresso: XP, níveis, conquistas, recaps, erros ---------- */
 const LV=['A1','A2','B1','B2','C1','C2'];
@@ -648,18 +661,17 @@ function dailyNotice(){const d=dueRecaps();try{if(navigator.setAppBadge)d.length
   ask('Hoje é dia de recap','Recap de '+stageLab(x.stage)+' da aula “'+x.l.title+'”'+(x.late?', pendente há '+plural(x.late,'dia','dias'):'')+'. Leva uns 5 minutos.'+(d.length>1?' Você tem mais '+plural(d.length-1,'recap','recaps')+' esperando.':''),
    [{id:'go',label:'Fazer agora',primary:true},{id:'later',label:'Mais tarde'}]).then(c=>{if(c==='go')startRecap(x.l.id)})}
 /* caderno de erros */
-/* a frase de exemplo vem com a forma certa; aqui ela volta pro jeito errado, pra aluna consertar */
-function errSentence(e){const sent=String(e.s||'').trim();if(!sent)return null;
-  const re=new RegExp(String(e.r).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
-  if(!re.test(sent))return null;
-  return{bad:sent.replace(re,e.w),good:sent}}
-function errItems(){return(S.errs||[]).map(e=>{const sx=errSentence(e);
-  return{key:'err:'+e.id,kind:'err',l:{id:'_err',title:'Caderno de erros',guide:[],course:''},
-   d:{id:e.id,type:'fix',prompt:sx?sx.bad:e.w,answers:[sx?sx.good:e.r],explain:e.x||'',cat:e.c||'',lvl:e.lv||'',
-      hint:sx?('No seu texto: “'+e.w+'” deveria ser “'+e.r+'”.'):'',origin:e.w}}})}
+/* um erro só vira exercício quando tem frase de exemplo E tradução: sem isso não dá pra acertar */
+const cap=t=>{t=String(t||'').trim();return t?t[0].toUpperCase()+t.slice(1):''};
+const errReady=e=>!!(e&&String(e.s||'').trim()&&String(e.spt||'').trim());
+function dropErr(id){S.errs=(S.errs||[]).filter(e=>e.id!==id);delete S.items['err:'+id];save();toast('Erro apagado.')}
+function errItems(){return(S.errs||[]).filter(errReady).map(e=>({
+  key:'err:'+e.id,kind:'err',l:{id:'_err',title:'Caderno de erros',guide:[],course:''},
+  d:{id:e.id,type:'tr',prompt:e.spt,answers:[e.s],explain:e.x||'',cat:e.c||'',lvl:e.lv||'',
+     hint:'Da última vez você escreveu “'+e.w+'”. A forma certa é “'+e.r+'”.'+(e.x?' '+cap(e.x)+(/[.!?]$/.test(e.x.trim())?'':'.'):''),origin:e.w}}))}
 function addErrors(p){const t=today();(p.cor||[]).forEach(c=>{
   logCat(c.c||'Outros');if(!c.w||!c.r||norm(c.w)===norm(c.r))return;if((S.errs||[]).some(e=>norm(e.w)===norm(c.w)))return;
-  S.errs.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:t,w:c.w,r:c.r,x:c.x||'',c:c.c||'',s:c.s||''})})}
+  S.errs.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:t,w:c.w,r:c.r,x:c.x||'',c:c.c||'',s:c.s||'',spt:c.spt||''})})}
 /* minutos */
 let lastAct=0;
 function tickTime(){const now=Date.now(),t=today();if(lastAct){const dt=Math.min(now-lastAct,120000);S.secs[t]=(S.secs[t]||0)+dt/1000}lastAct=now}
@@ -796,25 +808,27 @@ function openRetro(m){const r=retroData(m);openSheet('Retrospectiva');
    (r.ach.length?'<h3>Conquistas do mês</h3><ul>'+r.ach.map(a=>'<li>'+esc(a.n)+'</li>').join('')+'</ul>':'')+
    '<h3>Para a professora</h3><p class="mute sm">Um relatório técnico em português, com o que ajuda a professora a planejar. Complete a última linha antes de mandar.</p><textarea id="rep" style="min-height:420px;font-size:15px">'+esc(reportPT(r,techData(m)))+'</textarea></div>',
    '<div class="grades" style="grid-template-columns:1fr 1fr"><button class="btn soft small" data-a="repcopy">Copiar</button><button class="btn small" data-a="repshare">Compartilhar</button></div>')}
-function noSent(){return(S.errs||[]).filter(e=>!e.s&&!e.sN)}
+function noSent(){return(S.errs||[]).filter(e=>!errReady(e)&&!e.sN)}
 async function fillSentences(btn){const miss=noSent().slice(0,12);if(!miss.length){toast('Todos os erros já têm frase de exemplo.');return}
   if(btn)btn.disabled=true;toast('Criando frases de exemplo…');
   const r=await runAI(sentPrompt(miss),{json:true,label:'as frases',title:'Frases do caderno de erros',validate:checkSent});
   if(btn)btn.disabled=false;if(!r)return;
-  const o=jparse(r.text),by={};(o.frases||o.items||[]).forEach(x=>{if(x&&x.id)by[String(x.id)]=String(x.frase||x.s||'')});
-  let n=0;miss.forEach(e=>{const v=(by[e.id]||'').trim();if(v){e.s=v;n++}else e.sN=1});
+  const o=jparse(r.text),by={};(o.frases||o.items||[]).forEach(x=>{if(x&&x.id)by[String(x.id)]={s:String(x.frase||x.s||''),pt:String(x.pt||'')}});
+  let n=0;miss.forEach(e=>{const v=by[e.id];if(v&&v.s.trim()&&v.pt.trim()){e.s=v.s.trim();e.spt=v.pt.trim();n++}else e.sN=1});
   save();toast(n?n+' frases adicionadas.':'A IA não devolveu frases utilizáveis.');openErrList()}
 function sentPrompt(list){return'Você é professora de inglês.\n\n'+ctxLine()+
- '\n\nTAREFA: para cada erro abaixo, escreva UMA frase curta em inglês (8 a 14 palavras) que use a FORMA CERTA num contexto novo e comum do dia a dia. A frase não pode ser sobre o mesmo assunto do erro original e precisa conter a forma certa escrita exatamente como está em "certo".\n\nERROS:\n'+
- list.map(e=>'- id '+e.id+': errado "'+e.w+'" / certo "'+e.r+'"'+(e.c?' ('+e.c+')':'')).join('\n')+
- '\n\nRETORNE este JSON:\n{"frases":[{"id":"o id do erro","frase":"a frase em inglês contendo a forma certa"}]}'+JSON_RULES}
+ '\n\nTAREFA: para cada erro abaixo, escreva UMA frase curta em inglês (8 a 14 palavras) que use a FORMA CERTA num contexto novo e comum do dia a dia, E a tradução dessa frase em português do Brasil.\n\nA aluna vai LER A TRADUÇÃO e escrever a frase em inglês de memória. Então a frase precisa ser reconstruível a partir da tradução: situação concreta, sem ambiguidade, sem gíria, sem nome próprio inventado. A frase precisa conter a forma certa escrita exatamente como está em "certo".\n\nERROS:\n'+
+ list.map(e=>'- id '+e.id+': errado "'+e.w+'" / certo "'+e.r+'"'+(e.c?' ('+e.c+')':'')+(e.x?' — '+e.x:'')).join('\n')+
+ '\n\nRETORNE este JSON:\n{"frases":[{"id":"o id do erro","frase":"a frase em inglês contendo a forma certa","pt":"a tradução dessa frase em português"}]}'+JSON_RULES}
 function checkSent(t){const o=jparse(t);if(!o)return'A resposta não é um JSON que eu consiga ler.';
-  const a=o.frases||o.items||[];return Array.isArray(a)&&a.some(x=>x&&x.id&&(x.frase||x.s))?true:'Faltou a lista "frases" com id e frase.'}
+  const a=o.frases||o.items||[];
+  if(!Array.isArray(a)||!a.length)return'Faltou a lista "frases".';
+  return a.some(x=>x&&x.id&&(x.frase||x.s)&&x.pt)?true:'Cada item precisa de id, frase em inglês e pt com a tradução.'}
 function openErrList(){openSheet('Caderno de erros');const es=(S.errs||[]).slice().reverse();
   const falta=noSent().length;
   put('<p class="mute">Cada erro das correções dos seus textos vira um exercício numa frase nova, pra você ver a regra em outro contexto.</p>'+
-   (falta?'<div class="box" style="margin-bottom:12px"><p>'+plural(falta,'erro ainda sem frase','erros ainda sem frase')+' de exemplo.</p><button class="btn small" data-a="errsent">Criar as frases com IA</button></div>':'')+
-   (es.length?'<div class="cors">'+es.map(e=>'<div class="co"><p><s>'+esc(e.w)+'</s> → <ins>'+esc(e.r)+'</ins></p>'+(e.x?'<p class="mute">'+esc(e.x)+'</p>':'')+(e.s?'<p class="exs">'+esc(e.s)+'</p>':'')+'<p class="mute" style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(e.c||'')+'</span><button class="lnk" style="padding:0;min-height:32px;color:var(--mute)" data-a="errdel" data-v="'+esc(e.id)+'">Apagar</button></p></div>').join('')+'</div>':'<p class="empty">Ainda vazio. Corrija um texto na aba Praticar.</p>'),
+   (falta?'<div class="box" style="margin-bottom:12px"><p>'+plural(falta,'erro ainda sem frase','erros ainda sem frase')+' de exemplo. Eles só entram no treino depois disso: sem uma frase e a tradução dela, não dá pra adivinhar a resposta.</p><button class="btn small" data-a="errsent">Criar as frases com IA</button></div>':'')+
+   (es.length?'<div class="cors">'+es.map(e=>'<div class="co"><p><s>'+esc(e.w)+'</s> → <ins>'+esc(e.r)+'</ins></p>'+(e.x?'<p class="mute">'+esc(e.x)+'</p>':'')+(e.s?'<p class="exs">'+esc(e.s)+(e.spt?'<br><span lang="pt-BR">'+esc(e.spt)+'</span>':'')+'</p>':'')+'<p class="mute" style="display:flex;justify-content:space-between;gap:8px"><span>'+esc(e.c||'')+'</span><button class="lnk" style="padding:0;min-height:32px;color:var(--mute)" data-a="errdel" data-v="'+esc(e.id)+'">Apagar</button></p></div>').join('')+'</div>':'<p class="empty">Ainda vazio. Corrija um texto na aba Praticar.</p>'),
    es.length?'<button class="btn w" data-a="free" data-v="err">Treinar o caderno</button>':'')}
 
 /* ---------- telas ---------- */
@@ -887,7 +901,7 @@ ajustes(){const stp=(k,t,s)=>'<div class="set"><span><b>'+t+'</b><br><span class
   (!CL.tts||S.set.voice!=='claude'?'<div class="seg" role="group" aria-label="Sotaque"><button data-a="accent" data-v="en-US" aria-pressed="'+(S.set.accent==='en-US')+'">Americano</button><button data-a="accent" data-v="en-GB" aria-pressed="'+(S.set.accent==='en-GB')+'">Britânico</button></div><p class="mute sm">Pra uma voz mais natural no iPhone: Ajustes › Acessibilidade › Conteúdo Falado › Vozes › Inglês, e baixe uma voz “Aprimorada”.</p>':'')+
   '<div><b>Velocidade</b><div class="seg full" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px" role="group" aria-label="Velocidade da voz">'+[[.8,'Mais lenta'],[1,'Normal'],[1.15,'Mais rápida']].map(([v,n])=>'<button data-a="rate" data-v="'+v+'" aria-pressed="'+((S.set.rate||1)===v)+'">'+n+'</button>').join('')+'</div></div>'+
   '<button class="btn small soft" data-a="test">'+IC.spk+' Testar voz</button></div></div>'+
-  '<div class="sec"><h2>Meta diária</h2><div class="box"><div class="seg" role="group" aria-label="Meta diária">'+[[60,'Leve · 60 XP'],[120,'Normal · 120 XP'],[200,'Intensa · 200 XP']].map(([v,n])=>'<button data-a="goal" data-v="'+v+'" aria-pressed="'+(S.set.goal===v)+'">'+n+'</button>').join('')+'</div><p class="mute sm">Leve é cerca de 10 minutos, normal 20 e intensa 35. Cartão vale 2 a 3 XP, chunk 3 a 4, ditado 4 a 5, exercício 3 a 4. Texto corrigido, recap e leitura valem 15. Um item que você repete no mesmo dia vale 1, pra revisão não inflar a meta.</p></div></div>'+
+  '<div class="sec"><h2>Meta diária</h2><div class="box"><div class="seg" role="group" aria-label="Meta diária">'+[[60,'Leve · 60 XP'],[120,'Normal · 120 XP'],[200,'Intensa · 200 XP']].map(([v,n])=>'<button data-a="goal" data-v="'+v+'" aria-pressed="'+(S.set.goal===v)+'">'+n+'</button>').join('')+'</div><h3>Direção dos exercícios</h3><div class="seg" role="group">'+[['both','Os dois'],['en','Inglês → português'],['pt','Português → inglês']].map(([v,n])=>'<button data-a="setdir" data-v="'+v+'" aria-pressed="'+((S.set.dir||'both')===v)+'">'+n+'</button>').join('')+'</div><p class="mute sm">Reconhecer uma palavra em inglês e produzi-la a partir do português são duas habilidades separadas, com revisão separada. Com &quot;os dois&quot;, cada cartão e cada exercício aparece nos dois sentidos, em dias diferentes.</p><p class="mute sm">Leve é cerca de 10 minutos, normal 20 e intensa 35. Cartão vale 2 a 3 XP, chunk 3 a 4, ditado 4 a 5, exercício 3 a 4. Texto corrigido, recap e leitura valem 15. Um item que você repete no mesmo dia vale 1, pra revisão não inflar a meta.</p></div></div>'+
   '<div class="sec"><h2>Metas de leitura</h2><div class="box">'+stp('rga','Textos criados por IA','por semana')+stp('rgw','Textos reais (Wikipedia)','por semana')+'</div></div>'+
   '<div class="sec"><h2>Meta de escrita</h2><div class="box">'+stp('mwk','Microescritas','por semana')+'<p class="mute sm">Cada semana o app cria microescritas novas, variando o gênero: história, mensagem, e-mail, opinião, crítica e relato de viagem.</p></div></div>'+
   '<div class="sec"><h2>Ritmo diário</h2><div class="box">'+stp('nc','Cartões novos','por dia')+stp('nk','Chunks novos','por dia')+stp('nl','Frases de ditado novas','por dia')+stp('nx','Exercícios novos','por dia')+stp('ne','Erros do caderno novos','por dia')+'<p class="mute sm">As revisões não têm limite: o que vence no dia sempre aparece.</p></div></div>'+
@@ -933,12 +947,19 @@ function finish(q){const it=Q[qi];resetNew();
   if(!S.items[it.key])S.nt[KIND[it.kind].s]++;
   tickTime();const gx=xpFor(it,q);track(it,q);grade(it.key,q);markXP(it);q===0?tally.bad++:tally.ok++;tally.xp=(tally.xp||0)+gx;checkAch();
   if(q===0&&!again.has(it.key)){again.add(it.key);Q.push(it)}qi++;showItem()}
-function showItem(){stopSpeak();prog();if(qi>=Q.length)return showDone();const it=Q[qi];({card:showCard,chunk:showChunk,listen:showListen,ex:showEx,err:showEx})[it.kind](it)}
+function showItem(){stopSpeak();prog();if(qi>=Q.length)return showDone();const it=Q[qi];(it.kind==='card'&&it.rev?showCardR:({card:showCard,chunk:showChunk,listen:showListen,ex:showEx,err:showEx})[it.kind])(it)}
 function showDone(){$('#count').textContent='';const wasET=etCtx;if(etCtx&&S.et){S.et.done=true;S.etd=(S.etd||0)+1;addXP(10);save();etCtx=false}const wasRecap=!!(skind==='recap'&&recapCtx),bonus=wasRecap?(recapCtx.official?15:5):0,rlid=wasRecap?recapCtx.lid:null;if(wasRecap)recapDone();
   const next=ORDER.filter(k=>k!==skind).find(k=>queue(k).length);if(wasRecap)recapCtx=null;
   put('<div class="done"><svg class="medal" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="var(--pc)" opacity=".14"/><circle cx="60" cy="60" r="40" fill="var(--pc)"/><path d="M42 61l12 12 24-26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>'+(wasRecap?'Recap feito!':wasET?'Treino de '+esc(S.et.cat)+': feito!':KIND[skind].n+': feito!')+'</h1><p class="mute">'+(bonus?'+'+bonus+' XP de bônus. ':'')+(rlid?recapLine(recapInfo(rlid))+'. ':'')+(tally.bad?'O que você errou volta amanhã, e de novo até firmar.':'Tudo certo nessa rodada.')+'</p><div class="stats"><div><b>+'+((tally.xp||0)+bonus)+'</b><span>XP</span></div><div><b>'+tally.ok+'/'+(tally.ok+tally.bad)+'</b><span>acertos</span></div><div><b>'+(S.xp[today()]||0)+'/'+S.set.goal+'</b><span>meta de hoje</span></div></div></div>',
   (next?'<button class="btn w" data-a="block" data-v="'+next+'">Próximo: '+KIND[next].n+'</button><button class="btn w soft" data-a="close">Voltar ao início</button>':'<button class="btn w" data-a="close">Voltar ao início</button>'))}
 /* cartões */
+function showCardR(it){const d=it.d;
+  put('<div class="flip" id="flip" role="button" tabindex="0" aria-label="Virar cartão"><div class="inner">'+
+   '<div class="face front"><div style="display:flex;justify-content:space-between;align-items:center"><span class="lab">'+esc(it.l.title)+'</span><span class="lab" style="opacity:.72">PT → EN</span></div><div class="mid"><div class="term" lang="pt-BR">'+esc(d.pt)+'</div></div><div class="tap">'+IC.tap+'Como se diz em inglês?</div></div>'+
+   '<div class="face back"><span class="lab" style="color:var(--mute)" lang="pt-BR">'+esc(d.pt)+'</span><div class="pt" lang="en">'+esc(d.en)+'<button class="spk" data-a="say" data-v="'+esc(d.en)+'" aria-label="Ouvir">'+IC.spk+'</button></div>'+
+   (d.ex?'<div class="ex"><p>'+esc(d.ex)+'</p><button class="spk" data-a="say" data-v="'+esc(d.ex)+'" aria-label="Ouvir exemplo">'+IC.spk+'</button></div>':'')+
+   '</div></div></div>',
+   '<p class="hintline">Diga em inglês e toque no cartão</p>')}
 function showCard(it){const d=it.d;
   put('<div class="flip" id="flip" role="button" tabindex="0" aria-label="Virar cartão"><div class="inner">'+
    '<div class="face front"><div style="display:flex;justify-content:space-between;align-items:center"><span class="lab">'+esc(it.l.title)+'</span><button class="spk" data-a="say" data-v="'+esc(d.en)+'" aria-label="Ouvir">'+IC.spk+'</button></div><div class="mid"><div class="term">'+esc(d.en)+'</div></div><div class="tap">'+IC.tap+'Toque para ver a resposta</div></div>'+
@@ -982,14 +1003,31 @@ async function checkMean(d,force){
 function meanPrompt(d){return'Você é professora de inglês de uma aluna brasileira.\n\n'+ctxLine()+'\n\nFrase em inglês: "'+d.en+'"\nTradução de referência: "'+d.pt+'"\nTradução que a aluna escreveu: "'+lst.m+'"\n\nA tradução dela está certa? Aceite sinônimos e ordem diferente das palavras: o que importa é o sentido, não ser igual à referência.\n\nFORMATO DA RESPOSTA: uma linha só, começando com CERTO, QUASE ou ERRADO, seguida de no máximo 20 palavras em português do Brasil dizendo o que ajustar. Sem bloco de código e sem nada além dessa linha.'}
 const vMean=t=>/^\s*(CERTO|QUASE|ERRADO)/i.test(unent(String(t)).replace(/```/g,'').trim())?true:'A resposta precisa começar com CERTO, QUASE ou ERRADO.';
 /* exercícios */
-const EXL={choice:'Escolha a opção certa',fill:'Complete com o verbo',fix:'Encontre e corrija o erro'};
+const EXL={choice:'Escolha a opção certa',fill:'Complete com o verbo',fix:'Encontre e corrija o erro',tr:'Escreva em inglês'};
+/* a frase inteira e certa de um exercício, pra virar tradução ao contrário */
+function fullSentence(d){
+  if(d.type==='fix')return String((d.answers||[])[0]||'');
+  const base=String(d.prompt||'').replace(/\s*\([^)]*\)/g,'');
+  if(d.type==='choice')return base.replace(/_{3,}/,String((d.options||[])[d.answer]||''));
+  if(d.type==='fill')return base.replace(/_{3,}/,String((d.answers||[])[0]||''));
+  return''}
+function revEx(l,d){const en=fullSentence(d).trim(),pt=String(d.pt||'').trim();
+  if(!en||!pt||en.length<6)return null;
+  const alts=[en];
+  if(d.type==='choice'||d.type==='fill'){const base=String(d.prompt||'').replace(/\s*\([^)]*\)/g,'');
+    (d.type==='fill'?(d.answers||[]):[]).forEach(a=>alts.push(base.replace(/_{3,}/,String(a))))}
+  return{id:d.id,type:'tr',prompt:pt,answers:[...new Set(alts.map(x=>x.trim()).filter(Boolean))],
+         explain:d.explain||'',pt:en,topic:d.topic||'',lvl:d.lvl||'',skill:d.skill||''}}
 const withBlank=s=>esc(s).replace(/_{3,}/,'<span class="blank">___</span>');
 function showEx(it){const d=it.d;sel=-1;let b='<div class="kicker">'+(EXL[d.type]||'Exercício')+'</div>';
   if(d.type==='choice')b+='<div class="prompt">'+withBlank(d.prompt)+'</div><div class="opts">'+(d.options||[]).map((o,i)=>'<button class="opt" data-a="opt" data-v="'+i+'" aria-pressed="false"><span class="k">'+'ABCD'[i]+'</span>'+esc(o)+'</button>').join('')+'</div>';
   else if(d.type==='fill')b+='<div class="prompt">'+withBlank(d.prompt)+'</div><label class="f">Só a parte que falta<input type="text" id="ans" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>';
+  else if(d.type==='tr')b+='<div class="prompt" lang="pt-BR">'+esc(d.prompt)+'</div>'+(d.hint?'<div class="box flat"><p class="mute sm">'+esc(d.hint)+'</p></div>':'')+'<label class="f">Sua frase<textarea id="ans" rows="3" lang="en" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Your sentence in English"></textarea></label>';
   else b+='<div class="prompt">'+esc(d.prompt)+'</div>'+(d.hint?'<p class="mute sm">'+esc(d.hint)+'</p>':'')+'<label class="f">Reescreva a frase corrigida<textarea id="ans" rows="3" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Escreva a frase inteira, já corrigida"></textarea></label>';
-  put(b,'<button class="btn w" data-a="excheck" id="excheck"'+(d.type==='fix'?'':' disabled')+'>Verificar</button>');
-  if(d.type==='fix'){const ta=$('#ans');if(ta)ta.addEventListener('input',()=>{$('#excheck').disabled=!ta.value.trim()});$('#excheck').disabled=true}}
+  const free=d.type==='fix'||d.type==='tr';
+  if(it.kind==='err')b+='<button class="lnk errdrop" data-a="errskip" data-v="'+esc(d.id)+'">Esse erro não faz sentido · apagar do caderno</button>';
+  put(b,'<button class="btn w" data-a="excheck" id="excheck"'+(free?'':' disabled')+'>Verificar</button>');
+  if(free){const ta=$('#ans');if(ta)ta.addEventListener('input',()=>{$('#excheck').disabled=!ta.value.trim()});$('#excheck').disabled=true}}
 function exResult(ok,extra){const d=Q[qi].d;
   const it=Q[qi];setFoot('<div class="verdict"><span>'+(ok?IC.ok:IC.no)+'</span>'+(ok?'Isso!':'Quase lá')+'</div>'+(extra||'')+(d.pt?'<p class="trans"><span>Tradução</span>'+esc(d.pt)+'</p>':'')+'<p class="explain">'+esc(d.explain||'')+'</p>'+(d.topic&&it.l.guide.some(g=>g.id===d.topic)?'<button class="lnk" data-a="topic" data-v="'+esc(it.l.id+'|'+d.topic)+'" style="padding:0;min-height:36px">Entender a regra →</button>':'')+'<button class="btn w go" data-a="q" data-v="'+(ok?2:0)+'">Continuar</button>'+(!ok&&d.type!=='choice'?'<button class="lnk" data-a="q" data-v="1" style="text-align:center">Minha resposta também está certa</button>':''),ok?'good':'bad')}
 
@@ -1336,7 +1374,7 @@ function rwPrompt(d,prevText,fixed,v2,n){return'Você é uma professora de ingl�
  '\n\nVERSÃO ANTERIOR DELA:\n---\n'+prevText+'\n---\n\nCORREÇÃO QUE ELA RECEBEU:\n---\n'+fixed+'\n---\n\nVERSÃO '+n+' (reescrita dela):\n---\n'+v2+'\n---\n\n'+
  'Responda em português do Brasil, EXATAMENTE neste formato, sobre a VERSÃO '+n+':\n\n## CONSERTADOS\n- o que ela corrigiu sozinha nesta versão (uma linha por item; se não consertou nada, escreva - nada ainda)\n\n'+
  '## CORRIGIDO\n(a versão '+n+' inteira corrigida em inglês, mantendo o estilo e as ideias dela)\n\n## TRADUÇÃO\n(tradução do texto corrigido)\n\n'+
- '## CORREÇÕES\n- trecho errado => trecho certo :: explicação curta da regra [categoria] | frase nova de exemplo com a forma certa\n(só o que AINDA está errado nesta versão, no máximo 8; marque com a palavra (voltou) na explicação se for um erro que já tinha sido apontado antes)\n\n'+
+ '## CORREÇÕES\n- trecho errado => trecho certo :: explicação curta da regra [categoria] | frase nova de exemplo em inglês | tradução dessa frase em português\n(só o que AINDA está errado nesta versão, no máximo 8; marque com a palavra (voltou) na explicação se for um erro que já tinha sido apontado antes)\n\n'+
  '## CRITÉRIOS\n- ✅ critério :: comentário curto\n(use ✅ cumpriu, ⚠️ cumpriu em parte, ❌ não cumpriu)\n\n## NÍVEL\n(o nível CEFR desta versão: A1, A2, B1, B2, C1 ou C2, e uma frase)\n\n## PONTOS FORTES\n(1 ou 2 frases sobre o que melhorou em relação à versão anterior)\n\n## PRÓXIMO PASSO\n(1 dica prática)'+CODEBLOCK}
 /* portfólio */
 function taskLevels(k){const f=wd(k).fb||[];return{l1:(f[0]||{}).lvl||'',l2:f.length>1?(f[f.length-1]||{}).lvl||'':''}}
@@ -1715,9 +1753,10 @@ function psec(raw){const out={};let cur=null;
 const plist=a=>(a||[]).map(l=>l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/,'').trim()).filter(Boolean);
 const unq2=s=>String(s||'').replace(/\*\*/g,'').replace(/^["“'‘]+|["”'’]+$/g,'').trim();
 function splitItem(l){const[a,braw='']=l.split(/\s*(?:::|∷)\s*/);
-  const bar=braw.split('|'),ex=bar.length>1?bar.pop().trim():'',b=bar.join('|');
+  const bar=braw.split('|').map(x=>x.trim());
+  const b=bar.shift()||'',ex=bar.shift()||'',expt=bar.shift()||'';
   const m=b.match(/\[([^\]]{2,40})\]\s*$/);const[w,r]=a.split(/\s*(?:=>|⇒|→|->|➡️?|➔)\s*/);
-  return{w:unq2(w),r:unq2(r||''),x:b.replace(/\s*\[[^\]]*\]\s*$/,'').trim(),c:m?m[1]:'',s:ex}}
+  return{w:unq2(w),r:unq2(r||''),x:b.replace(/\s*\[[^\]]*\]\s*$/,'').trim(),c:m?m[1]:'',s:ex,spt:expt}}
 function parseFb(raw){const s=psec(raw);if(!s.CORRIGIDO&&!s.CORRECOES&&!s.CRITERIOS)return null;const txt=k=>(s[k]||[]).join('\n').trim();
   return{fix:txt('CORRIGIDO'),tr:txt('TRADUCAO'),
     cor:plist(s.CORRECOES).map(l=>splitItem(l)),
@@ -1726,7 +1765,7 @@ function parseFb(raw){const s=psec(raw);if(!s.CORRIGIDO&&!s.CORRECOES&&!s.CRITER
 const CODEBLOCK=SEC_RULES;
 function kitBlock(d){const kit=d.kit||[];return kit.length?'\n\nKIT DA AULA (ela deveria usar pelo menos 3 destes):\n'+kit.map(k=>'- '+kitLabel(k)).join('\n'):''}
 function critAll(d){const kit=d.kit||[];return crit(d).map(c=>/kit/i.test(c)&&kit.length?c+' ('+kit.map(kitLabel).join(', ')+')':c)}
-function corrPrompt(d,text){return'Você é uma professora de inglês experiente e gentil, corrigindo um texto da aluna.\n\n'+ctxLine()+'\n\nTAREFA DA ALUNA: '+d.prompt+'\n\nO TEXTO PRECISA TER:\n'+critAll(d).map(c=>'- '+c).join('\n')+kitBlock(d)+'\n\nTEXTO DA ALUNA:\n---\n'+text+'\n---\n\nResponda em português do Brasil, EXATAMENTE neste formato, com estes títulos e nada fora dele:\n\n## CORRIGIDO\n(o texto inteiro corrigido em inglês, mantendo o estilo e as ideias dela)\n\n## TRADUÇÃO\n(tradução do texto corrigido para o português)\n\n## CORREÇÕES\n- trecho errado => trecho certo :: explicação curta da regra [categoria] | frase nova de exemplo com a forma certa\n(uma linha por erro, os mais importantes primeiro, no máximo 8; a categoria é curta, como: Past perfect, Past simple, Preposição, Artigo, Falso cognato, Ordem das palavras, Vocabulário, Ortografia, Concordância)\n(só erros reais de gramática, vocabulário, preposição, ortografia ou ordem das palavras. Não liste preferência de estilo, nem troca de palavra que já estava certa: se a frase dela está correta, não invente erro. Não repita o mesmo erro em duas linhas.)\n(depois da barra |, escreva UMA frase curta em inglês, DIFERENTE da frase dela, usando a forma certa num contexto novo do dia a dia; é essa frase que ela vai treinar depois)\n(na explicação, diga a regra ou o sentido. Em erro de ortografia, escreva a forma certa e uma dica de memória, sem contar letras e sem dizer quantas vezes cada letra aparece)\n\n## CRITÉRIOS\n- ✅ critério :: comentário curto\n(uma linha por item de "o texto precisa ter"; no item do kit, diga quais itens ela usou; use ✅ cumpriu, ⚠️ cumpriu em parte, ❌ não cumpriu)\n\n## NÍVEL\n(o nível CEFR do texto: A1, A2, B1, B2, C1 ou C2, e uma frase explicando)\n\n## PONTOS FORTES\n(1 ou 2 frases)\n\n## PRÓXIMO PASSO\n(1 dica prática para o próximo texto)'+CODEBLOCK}
+function corrPrompt(d,text){return'Você é uma professora de inglês experiente e gentil, corrigindo um texto da aluna.\n\n'+ctxLine()+'\n\nTAREFA DA ALUNA: '+d.prompt+'\n\nO TEXTO PRECISA TER:\n'+critAll(d).map(c=>'- '+c).join('\n')+kitBlock(d)+'\n\nTEXTO DA ALUNA:\n---\n'+text+'\n---\n\nResponda em português do Brasil, EXATAMENTE neste formato, com estes títulos e nada fora dele:\n\n## CORRIGIDO\n(o texto inteiro corrigido em inglês, mantendo o estilo e as ideias dela)\n\n## TRADUÇÃO\n(tradução do texto corrigido para o português)\n\n## CORREÇÕES\n- trecho errado => trecho certo :: explicação curta da regra [categoria] | frase nova de exemplo em inglês | tradução dessa frase em português\n(uma linha por erro, os mais importantes primeiro, no máximo 8; a categoria é curta, como: Past perfect, Past simple, Preposição, Artigo, Falso cognato, Ordem das palavras, Vocabulário, Ortografia, Concordância)\n(só erros reais de gramática, vocabulário, preposição, ortografia ou ordem das palavras. Não liste preferência de estilo, nem troca de palavra que já estava certa: se a frase dela está correta, não invente erro. Não repita o mesmo erro em duas linhas.)\n(O "trecho certo" tem que querer dizer EXATAMENTE a mesma coisa que ela quis dizer no "trecho errado": é a forma que muda, não a ideia. Nunca troque a ideia dela por outra. Se você não conseguir entender o que ela quis dizer naquele trecho, não liste esse trecho como erro.)\n(depois da primeira barra |, escreva UMA frase curta em inglês, DIFERENTE da frase dela, usando a forma certa num contexto novo e concreto do dia a dia; depois da segunda barra |, a tradução dessa frase em português do Brasil. É essa dupla que ela vai treinar depois: ela lê a tradução e escreve a frase em inglês, então a frase precisa ser reconstruível só a partir da tradução)\n(na explicação, diga a regra ou o sentido. Em erro de ortografia, escreva a forma certa e uma dica de memória, sem contar letras e sem dizer quantas vezes cada letra aparece)\n\n## CRITÉRIOS\n- ✅ critério :: comentário curto\n(uma linha por item de "o texto precisa ter"; no item do kit, diga quais itens ela usou; use ✅ cumpriu, ⚠️ cumpriu em parte, ❌ não cumpriu)\n\n## NÍVEL\n(o nível CEFR do texto: A1, A2, B1, B2, C1 ou C2, e uma frase explicando)\n\n## PONTOS FORTES\n(1 ou 2 frases)\n\n## PRÓXIMO PASSO\n(1 dica prática para o próximo texto)'+CODEBLOCK}
 function hintPrompt(d,text){return'Você é uma professora de inglês experiente e gentil.\n\n'+ctxLine()+'\n\nA aluna escreveu o texto abaixo. NÃO corrija e NÃO dê a resposta: só aponte onde estão os erros, para ela mesma consertar.\n\nTAREFA: '+d.prompt+'\n\nO TEXTO PRECISA TER:\n'+critAll(d).map(c=>'- '+c).join('\n')+kitBlock(d)+'\n\nTEXTO DA ALUNA:\n---\n'+text+'\n---\n\nResponda em português do Brasil, EXATAMENTE neste formato:\n\n## DICAS\n- trecho exato do texto com erro :: o que há de errado, sem dar a forma certa [categoria]\n(no máximo 8, os mais importantes primeiro; a categoria é curta, como Past perfect, Preposição, Artigo, Vocabulário, Ordem das palavras)\n\n## CRITÉRIOS\n- ✅ critério :: comentário curto\n(no item do kit, diga quais itens ela já usou; use ✅ cumpriu, ⚠️ em parte, ❌ não cumpriu)'+CODEBLOCK}
 function cmpPrompt(d,v1,fixed,v2){return'Você é uma professora de inglês experiente e gentil.\n\n'+ctxLine()+'\n\nA aluna escreveu a VERSÃO 1, recebeu a correção e reescreveu o texto sozinha (VERSÃO 2). Compare.\n\nTAREFA: '+d.prompt+kitBlock(d)+'\n\nVERSÃO 1:\n---\n'+v1+'\n---\n\nTEXTO CORRIGIDO QUE ELA RECEBEU:\n---\n'+fixed+'\n---\n\nVERSÃO 2 (reescrita dela):\n---\n'+v2+'\n---\n\nResponda em português do Brasil, EXATAMENTE neste formato:\n\n## CONSERTADOS\n- o que ela corrigiu sozinha na versão 2 (uma linha por item)\n\n## FALTA\n- trecho errado => trecho certo :: explicação curta [categoria]\n(erros da versão 1 que continuam na versão 2)\n\n## NOVOS\n- trecho errado => trecho certo :: explicação curta [categoria]\n(erros novos que apareceram na versão 2)\n\n## NÍVEL\n(nível CEFR da versão 2: A1, A2, B1, B2, C1 ou C2, e uma frase)\n\n## COMENTÁRIO\n(1 ou 2 frases encorajadoras e específicas)'+CODEBLOCK}
 /* ---------- dicionário da leitura ---------- */
@@ -1866,8 +1905,17 @@ ncsave:()=>saveNewCard(),
 critog:()=>{const c=$('#critbar');if(c)c.classList.toggle('open')},
 wver:v=>{const[k,n]=String(v).split('|');openWrite(k,+n)},
 errsent:(v,b)=>fillSentences(b),
-errdel:v=>{S.errs=(S.errs||[]).filter(e=>e.id!==v);save();openErrList()},
+errdel:async v=>{const e=(S.errs||[]).find(x=>x.id===v);if(!e)return;
+  const c=await ask('Apagar este erro?','“'+e.w+'” → “'+e.r+'”. Ele sai do caderno e não aparece mais no treino. Isso não desfaz a correção do texto.',
+   [{id:'ok',label:'Apagar',primary:true},{id:'cancel',label:'Cancelar'}]);
+  if(c!=='ok')return;dropErr(v);openErrList()},
+errskip:async v=>{const e=(S.errs||[]).find(x=>x.id===v);if(!e)return;
+  const c=await ask('Apagar este erro?','“'+e.w+'” → “'+e.r+'”. Ele sai do caderno e não volta no treino.',
+   [{id:'ok',label:'Apagar',primary:true},{id:'cancel',label:'Cancelar'}]);
+  if(c!=='ok')return;dropErr(v);
+  Q=Q.filter(x=>x.key!=='err:'+v);if(qi>=Q.length)return showDone();showItem()},
 goal:v=>{S.set.goal=+v;save();render()},
+setdir:v=>{S.set.dir=v;save();render()},
 repcopy:async()=>{try{await navigator.clipboard.writeText($('#rep').value);toast('Relatório copiado.')}catch(e){$('#rep').select();toast('Selecione e copie o texto.')}},
 repshare:async()=>{const tx=$('#rep').value;if(navigator.share){try{await navigator.share({title:'Fluent 27 · monthly report',text:tx});return}catch(e){if(e&&e.name==='AbortError')return}}try{await navigator.clipboard.writeText(tx);toast('Copiado. Cole no WhatsApp ou e-mail.')}catch(e){toast('Selecione e copie o texto.')}},
 free:v=>{closeSheet();startSession(v,shuffle(items().filter(i=>i.kind===v)).slice(0,v==='card'?15:8))},
@@ -1909,7 +1957,11 @@ nlgo:(v,b)=>createLesson(b),
 opt:(v,b)=>{sel=+v;body.querySelectorAll('.opt').forEach(o=>o.setAttribute('aria-pressed',o===b));$('#excheck').disabled=false},
 excheck:()=>{const d=Q[qi].d;
   if(d.type==='choice'){if(sel<0)return;const ok=sel===d.answer;body.querySelectorAll('.opt').forEach((o,i)=>{o.disabled=true;if(i===d.answer)o.classList.add('right');else if(i===sel)o.classList.add('wrong')});exResult(ok);return}
-  const v=$('#ans').value.trim();if(!v)return;const ok=sameAny(v,d.answers||[]);$('#ans').readOnly=true;
+  const v=$('#ans').value.trim();if(!v)return;$('#ans').readOnly=true;
+  if(d.type==='tr'){const m=matchTr(v,d.answers||[]);
+    const box=m.exact?'':'<div class="result"><div class="ref"><span class="lab">'+(m.ok?'Aceito, com diferenças':'O esperado era')+'</span><p class="diff">'+m.html+'</p></div></div>';
+    exResult(m.ok,box+(m.ok?'':'<p class="fixed"><b>Resposta:</b> '+esc(m.ref||(d.answers||[''])[0])+'</p>'));return}
+  const ok=sameAny(v,d.answers||[]);
   exResult(ok,ok?'':'<p class="fixed"><b>Resposta:</b> '+esc((d.answers||[''])[0])+'</p>')},
 wfix:(v,b)=>fixWriting(b),
 whint:()=>hintWriting(),
