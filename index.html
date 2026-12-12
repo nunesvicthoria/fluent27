@@ -95,6 +95,10 @@ svg.i{width:22px;height:22px;flex:none}
 .stats span{font-size:13px;color:var(--mute);line-height:1.3;display:block;margin-top:4px}
 
 /* gráfico semanal */
+.co p.pro{display:flex;align-items:center;gap:10px;font-size:17px}
+.co p.pro .spk{margin:0}
+.steps.tight{margin:8px 0 0;gap:8px}
+.steps.tight li::marker{font-weight:800}
 .seg.chpick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;overflow:visible}
 .seg.chpick button{flex:auto;padding:0 10px;font-size:14px;white-space:normal;line-height:1.2;text-align:center}
 .chsvg{width:100%;height:auto;display:block;overflow:visible}
@@ -674,7 +678,7 @@ const ACH=[
  {id:'rw5',n:'Reescrita',d:'Reescreveu 5 textos',t:()=>(S.rw||0)>=5},
  {id:'h5',n:'5 horas',d:'Cinco horas de estudo somadas',t:()=>allSecs()>=18000},
  {id:'h20',n:'20 horas',d:'Vinte horas de estudo somadas',t:()=>allSecs()>=72000}];
-function checkAch(){const got=[];ACH.forEach(a=>{if(!S.ach[a.id]&&a.t()){S.ach[a.id]=today();got.push(a)}});if(got.length){save();setTimeout(()=>toast('Conquista: '+got.map(a=>a.n).join(', ')),400)}}
+function checkAch(){let n=0;ACH.forEach(a=>{if(!S.ach[a.id]&&a.t()){S.ach[a.id]=today();n++}});if(n)save()}
 /* recaps 24h, 7 e 30 dias */
 const SD=[1,7,30];
 function seenLessons(){let ch=false;lessons().forEach(l=>{if(S.la[l.id]==null){S.la[l.id]=today();ch=true}});if(ch)save()}
@@ -1234,97 +1238,78 @@ function spPrompt(){const o=spState();const w=weekKey();
   const t=SPT[Math.abs(w)%SPT.length];
   o.cur={w,t,ch};save();return o.cur}
 
-let REC=null,RECB=null,RECURL='',RECT=0,RECIV=0;
-function spSupport(){return!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)}
-function spMime(){const c=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/aac'];
-  for(const m of c)if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return''}
-function sendMime(m){m=String(m||'');if(m.indexOf('webm')>=0)return'audio/webm';if(m.indexOf('mp4')>=0)return'audio/mp4';if(m.indexOf('aac')>=0)return'audio/aac';return'audio/mp4'}
-const b64of=blob=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.readAsDataURL(blob)});
-
+function spMidStep(){return'<span>Abra o <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> numa conversa nova, anexe a gravação e cole o pedido <b>na mesma mensagem</b>. Ele ouve o áudio e devolve tudo de uma vez.</span>'+
+  '<p class="mute sm">O Gemini grátis lê até 10 minutos de áudio por pedido, bem mais que a sua fala. No iPhone: abra a gravação no app Gravador, toque em compartilhar e escolha o Gemini, ou salve em Arquivos e anexe por lá.</p>'}
+async function spManual(p){const o=spState();o.pend={w:p.w,t:p.t,ch:p.ch,d:today()};save();
+  const r=await pasteFlow('Fala da semana',spAnalysisPrompt(p,''),
+    'Quando o Gemini responder, copie a resposta inteira e cole aqui:',
+    vSections(['TRANSCRICAO','CORRECOES'],'Peça pra ele repetir a resposta completa, com os títulos ## do pedido.'),spMidStep());
+  if(!r)return;
+  const o2=spState();o2.pend=null;save();spSave(p,r.text,'áudio');}
+function spPendHTML(){const o=spState(),pd=o.pend;if(!pd)return'';
+  return'<div class="box flat"><b>Tem uma fala esperando a resposta da IA</b><p class="mute sm">Tema: '+esc(pd.t)+'</p>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-a="sppend">Colar a resposta</button><button class="btn small soft" data-a="spdrop">Descartar</button></div></div>'}
 function openSpeak(){const p=spPrompt(),done=spWeekDone();openSheet('Fala da semana');
-  if(!spSupport()){put('<p class="mute">Este navegador não grava áudio. Abra o app pelo Safari no iPhone, ou escreva o que você diria.</p>'+spTaskHTML(p)+spTypeHTML(),'<button class="btn w" data-a="spsend">Analisar o que escrevi</button>');return}
-  put(spTaskHTML(p)+
-   '<div class="recbox"><button class="recbtn" id="recbtn" data-a="recgo" aria-label="Gravar"><span class="dot"></span></button><div class="rectime" id="rectime">Toque pra gravar</div><p class="mute sm" id="rechint">Fale de 60 a 90 segundos. Não precisa ser perfeito: hesitar faz parte, e eu quero ouvir isso.</p></div>'+
-   '<div id="recplay"></div><div id="spstat"></div>'+
-   (done?'<p class="mute sm">Você já fez a fala desta semana. Pode gravar de novo quando quiser.</p>':''),
-   '')}
+  put(spTaskHTML(p)+spPendHTML()+
+   '<div class="box flat"><b>Como funciona</b><ol class="steps tight"><li><span>Grave a sua fala no celular, no app de gravação de voz. De 60 a 90 segundos. Não precisa ser perfeito: hesitar faz parte, e eu quero ouvir isso.</span></li>'+
+   '<li><span>Leve a gravação e o pedido pro Gemini, na mesma mensagem.</span></li>'+
+   '<li><span>Cole a resposta aqui. O app lê tudo e guarda os erros no caderno.</span></li></ol></div>'+
+   (done?'<p class="mute sm">Você já fez a fala desta semana. Pode fazer outra quando quiser.</p>':'')+
+   '<p class="mute sm"><button class="lnk" data-a="sptype" style="padding:0;min-height:0;font-size:14px">Prefiro escrever o que eu diria</button> — sem áudio não dá pra avaliar pronúncia nem ritmo.</p>',
+   '<button class="btn w" data-a="spman">Pegar o pedido</button>')}
+function openSpeakType(){const p=spPrompt();openSheet('Fala da semana');
+  put(spTaskHTML(p)+'<p class="mute sm">Escreva do jeito que você falaria, com as hesitações e tudo. A análise vem sem pronúncia e sem ritmo: pra isso precisa do áudio.</p>'+spTypeHTML()+'<div id="spstat"></div>',
+   '<button class="btn w" data-a="spsend">Analisar o que escrevi</button>')}
 function spTaskHTML(p){return'<div class="kicker" style="color:var(--teT)">Tema da semana</div><div class="prompt" style="font-size:19px" lang="pt-BR">'+esc(p.t)+'</div>'+
   (p.ch.length?'<div class="box flat"><b>Se couber, use</b><p class="mute sm">'+p.ch.map(esc).join(' · ')+'</p><p class="mute sm">Só sugestão. Fale solto: forçar trava mais do que ajuda.</p></div>':'')}
 function spTypeHTML(v){return'<label class="f">O que você disse (escreva do jeito que falou)<textarea id="sptx" rows="6" lang="en" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="So... I I went to the beach, and... it was nice">'+esc(v||'')+'</textarea></label>'}
 
-async function recStart(){try{
-  const st=await navigator.mediaDevices.getUserMedia({audio:true});
-  const mt=spMime();REC=new MediaRecorder(st,mt?{mimeType:mt}:undefined);
-  const chunks=[];REC.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  REC.onstop=()=>{st.getTracks().forEach(t=>t.stop());
-    RECB=new Blob(chunks,{type:REC.mimeType||mt||'audio/mp4'});
-    if(RECURL)URL.revokeObjectURL(RECURL);RECURL=URL.createObjectURL(RECB);
-    const el=$('#recplay');if(el)el.innerHTML='<audio controls src="'+RECURL+'" style="width:100%;margin:10px 0"></audio>'+
-      '<div class="grades" style="grid-template-columns:1fr 1fr"><button class="btn soft" data-a="recgo">Gravar de novo</button><button class="btn" data-a="spsend">Analisar</button></div>';
-    const h=$('#rechint');if(h)h.textContent='Ouça antes de mandar: já dá pra notar onde você travou.'};
-  REC.start();RECT=0;clearInterval(RECIV);
-  RECIV=setInterval(()=>{RECT++;const el=$('#rectime');if(el)el.textContent=fmtSec(RECT);
-    if(RECT>=180)recStop()},1000);
-  const b=$('#recbtn');if(b)b.classList.add('on');
-  const t=$('#rectime');if(t)t.textContent='0:00';
-  const pl=$('#recplay');if(pl)pl.innerHTML='';
-}catch(e){toast('Não consegui acessar o microfone. Confira a permissão no Safari.')}}
-function recStop(){clearInterval(RECIV);const b=$('#recbtn');if(b)b.classList.remove('on');
-  try{if(REC&&REC.state!=='inactive')REC.stop()}catch(e){}}
-const fmtSec=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
-
-function spAnalysisPrompt(p,typed){return'Você é uma professora de inglês experiente e gentil.\n\n'+ctxLine()+
+function spAnalysisPrompt(p,typed){return'Você é uma professora de inglês experiente e gentil, acostumada a ouvir brasileiros falando inglês.\n\n'+ctxLine()+
  '\n\nA aluna respondeu FALANDO em inglês a este tema: "'+p.t+'"'+(p.ch.length?'\nChunks que foram SUGERIDOS a ela, sem obrigação de usar: '+p.ch.join(', '):'')+
- (typed?'\n\nEla escreveu depois o que disse (pode estar incompleto):\n---\n'+typed+'\n---':'\n\nO áudio da fala dela está anexado.')+
+ (typed?'\n\nEla escreveu o que disse (pode estar incompleto):\n---\n'+typed+'\n---\nComo você não ouviu o áudio, NÃO invente nada sobre pronúncia ou ritmo: nas seções PRONÚNCIA e RITMO E FLUIDEZ escreva apenas "sem áudio".'
+        :'\n\nO áudio da fala dela está anexado nesta mensagem. Ouça o áudio inteiro antes de responder. Avalie uma FALA, não um texto: pronúncia, ritmo e construção ao vivo contam tanto quanto a gramática.')+
  '\n\nResponda em português do Brasil, EXATAMENTE neste formato:\n\n'+
  '## TRANSCRIÇÃO\n(o que ela falou, em inglês, PALAVRA POR PALAVRA como saiu: mantenha hesitações como hmm, uh, er, repetições como "I... I... I was", começos de frase abandonados e pausas longas marcadas com reticências. NÃO conserte nada aqui, NÃO limpe, NÃO reescreva. É uma fala, não um texto.)\n\n'+
+ '## PRONÚNCIA\n- palavra ou trecho em inglês | como saiu na voz dela | o que muda e como fazer\n'+
+ '(até 6 linhas, começando pelo que mais atrapalha quem ouve. Olhe para: sílaba tônica no lugar errado, sons que não existem em português (th, o "i" curto de ship contra o longo de sheep, o æ de cat, o r inicial), -ed e -s do final que somem, vogal de apoio no fim da palavra ("milki" no lugar de milk) e palavra que ficou irreconhecível. A primeira coluna precisa ser a palavra em inglês escrita certo, sozinha, porque o app vai falar ela em voz alta. Se a pronúncia estiver boa, escreva uma linha só: - nada atrapalhou | - | e diga na seção seguinte o que já está bom.)\n\n'+
+ '## RITMO E FLUIDEZ\n(duas a quatro frases sobre: a velocidade, onde caem as pausas (entre ideias, que é natural, ou no meio das frases, que trava), se as palavras se encadeiam ou saem picadas uma a uma, quantas muletas apareceram (like, you know, hmm, é) e se ela conseguiu levar a ideia até o fim. Diga também mais ou menos quantos segundos durou a fala.)\n\n'+
  '## ONDE TRAVOU\n- trecho :: o que parece ter acontecido (procurou a palavra, trocou de ideia no meio, repetiu pra ganhar tempo)\n(até 5 linhas; se ela falou solta, escreva - nada travou)\n\n'+
- '## CORREÇÕES\n- trecho errado => trecho certo :: explicação curta da regra [categoria] | frase nova de exemplo em inglês | tradução dessa frase em português\n(só erros reais de gramática, vocabulário ou preposição, no máximo 6. O trecho certo precisa querer dizer a mesma coisa que ela quis dizer. Não conte hesitação nem repetição como erro: isso é fala normal.)\n\n'+
+ '## CORREÇÕES\n- trecho errado => trecho certo :: explicação curta da regra [categoria] | frase nova de exemplo em inglês | tradução dessa frase em português\n(só erros reais de gramática, vocabulário ou preposição, no máximo 6. O trecho certo precisa querer dizer a mesma coisa que ela quis dizer. Não conte hesitação, repetição nem pronúncia como erro aqui: hesitar é fala normal e pronúncia tem seção própria.)\n\n'+
  '## MAIS NATURAL\n- o que ela disse => como um nativo diria :: por quê\n(até 4 linhas, sobre o que estava certo mas soou traduzido do português)\n\n'+
  '## CHUNKS\n(se ela usou algum dos chunks sugeridos, diga qual e se usou direito. Se não usou nenhum, escreva apenas que não apareceram e NÃO cobre: eram sugestão. Uma ou duas frases.)\n\n'+
- '## FLUÊNCIA\n(uma ou duas frases sobre ritmo, pausas e quanto ela conseguiu desenvolver a ideia)\n\n'+
- '## NÍVEL\n(o nível CEFR desta fala: A1, A2, B1, B2, C1 ou C2, e uma frase)\n\n'+
- '## PRÓXIMO PASSO\n(uma dica prática pra próxima vez)'+CODEBLOCK}
+ '## NÍVEL\n(o nível CEFR desta fala: A1, A2, B1, B2, C1 ou C2, considerando pronúncia e fluidez junto com a gramática, e uma frase explicando)\n\n'+
+ '## PRÓXIMO PASSO\n(uma coisa prática pra treinar antes da próxima fala, ligada ao que mais atrapalhou hoje)'+CODEBLOCK}
 
 async function spSend(b){const p=spPrompt(),typed=((($('#sptx')||{}).value)||'').trim(),st=$('#spstat');
-  if(!RECB&&!typed){toast('Grave a sua fala, ou escreva o que você disse.');return}
-  if(b)b.disabled=true;if(st)st.innerHTML='<div class="ai">Ouvindo a sua fala…</div>';
-  let r=null;
-  if(RECB&&!typed){
-    if(RECB.size>18e6){if(st)st.innerHTML='<div class="ai">A gravação ficou grande demais. Grave até 2 minutos.</div>';if(b)b.disabled=false;return}
-    const b64=await b64of(RECB);
-    r=await runAI(spAnalysisPrompt(p,''),{quiet:true,long:true,audio:{mime:sendMime(RECB.type),b64},
-      label:'a análise',title:'Análise da fala',validate:vSections(['TRANSCRICAO','CORRECOES'])});
-    if(!r){if(st)st.innerHTML='';if(b)b.disabled=false;
-      put(spTaskHTML(p)+'<div class="warnb"><b>Não consegui analisar o áudio</b><p>A sua chave do Gemini pode não aceitar áudio. Escreva abaixo o que você disse, do jeito que falou, e eu analiso o texto.</p></div>'+
-       '<div id="recplay">'+(RECURL?'<audio controls src="'+RECURL+'" style="width:100%;margin:10px 0"></audio>':'')+'</div>'+spTypeHTML()+'<div id="spstat"></div>',
-       '<button class="btn w" data-a="spsend">Analisar o que escrevi</button>');return}}
-  else r=await runAI(spAnalysisPrompt(p,typed),{long:true,label:'a análise',title:'Análise da fala',validate:vSections(['TRANSCRICAO','CORRECOES'])});
+  if(!typed){toast('Escreva o que você diria.');return}
+  if(b)b.disabled=true;if(st)st.innerHTML='<div class="ai">Lendo o que você escreveu…</div>';
+  const r=await runAI(spAnalysisPrompt(p,typed),{long:true,label:'a análise',title:'Análise da fala',validate:vSections(['TRANSCRICAO','CORRECOES'])});
   if(b)b.disabled=false;if(!r){if(st)st.innerHTML='';return}
-  spSave(p,r.text,typed?'texto':'áudio');}
+  spSave(p,r.text,'texto');}
 function spSave(p,raw,how){const o=spState(),sec=psec(raw);
   const fb=parseFb(raw);if(fb)addErrors(fb,'fala:'+weekKey());
   const lv=((sec.NIVEL||[]).join(' ').match(/\b([ABC][12])\b/)||[])[1]||'';
   o.recs.push({id:'s'+Date.now().toString(36),w:weekKey(),d:today(),t:p.t,how,raw:String(raw).slice(0,20000),lv});
   if(lv)S.wl.push({d:today(),l:lv});
   S.days[today()]=(S.days[today()]||0)+1;save();checkAch();
-  RECB=null;openSpeakResult(o.recs.length-1)}
+  openSpeakResult(o.recs.length-1)}
 function openSpeakResult(i){const o=spState(),rec=o.recs[i];if(!rec)return;openSheet('Sua fala');
   const sec=psec(rec.raw),get=k=>(sec[k]||[]).join('\n').trim();
   const pl=plist(sec['ONDE TRAVOU']||[]).filter(x=>x&&!/^nada\b/i.test(x.trim()));
   const fb=parseFb(rec.raw)||{cor:[]};
   const nat=plist(sec['MAIS NATURAL']||[]).map(splitItem).filter(x=>x.w);
+  const pron=plist(sec['PRONUNCIA']||[]).map(l=>l.split('|').map(x=>x.trim())).filter(c=>c[0]&&!/^(nada|sem áudio|sem audio)\b/i.test(c[0]));
   put('<div class="kicker" style="color:var(--teT)">'+esc(rec.t)+'</div>'+
    (rec.lv?'<span class="lvchip">Nível desta fala: '+esc(rec.lv)+'</span>':'')+
    '<h3>O que você falou</h3><div class="box flat"><p style="white-space:pre-wrap" lang="en">'+esc(get('TRANSCRICAO'))+'</p></div>'+
-   (RECURL?'<audio controls src="'+RECURL+'" style="width:100%;margin:10px 0"></audio>':'')+
+   (pron.length?'<h3>Pronúncia</h3><div class="cors">'+pron.map(c=>'<div class="co"><p class="pro" lang="en"><b>'+esc(c[0])+'</b>'+(c[0].split(/\s+/).length<=4?'<button class="spk" data-a="say" data-v="'+esc(c[0])+'" aria-label="Ouvir">'+IC.spk+'</button>':'')+'</p>'+(c[1]&&c[1]!=='-'?'<p class="mute">saiu como <i>'+esc(c[1])+'</i></p>':'')+(c[2]?'<p>'+esc(c[2])+'</p>':'')+'</div>').join('')+'</div>':'')+
    (pl.length?'<h3>Onde você travou</h3><div class="cors">'+pl.map(x=>{const i=splitItem(x);return'<div class="co"><p><mark>'+esc(i.w||x)+'</mark></p>'+(i.x?'<p class="mute">'+esc(i.x)+'</p>':'')+'</div>'}).join('')+'</div>':'')+
    (fb.cor.length?'<h3>O que corrigir</h3><div class="cors">'+fb.cor.map(c=>'<div class="co"><p><s>'+esc(c.w)+'</s> → <ins>'+esc(c.r)+'</ins></p>'+(c.x?'<p class="mute">'+esc(c.x)+(c.c?' · '+esc(c.c):'')+'</p>':'')+(c.s?'<p class="exs">'+esc(c.s)+'</p>':'')+'</div>').join('')+'</div>':'')+
    (nat.length?'<h3>Como soaria mais natural</h3><div class="cors">'+nat.map(c=>'<div class="co"><p><s>'+esc(c.w)+'</s> → <ins>'+esc(c.r)+'</ins></p>'+(c.x?'<p class="mute">'+esc(c.x)+'</p>':'')+'</div>').join('')+'</div>':'')+
+   (get('RITMO E FLUIDEZ')?'<h3>Ritmo e fluidez</h3><p>'+esc(get('RITMO E FLUIDEZ'))+'</p>':(get('FLUENCIA')?'<h3>Fluência</h3><p>'+esc(get('FLUENCIA'))+'</p>':''))+
    (get('CHUNKS')?'<h3>Os chunks</h3><p>'+esc(get('CHUNKS'))+'</p>':'')+
-   (get('FLUENCIA')?'<h3>Fluência</h3><p>'+esc(get('FLUENCIA'))+'</p>':'')+
    (get('PROXIMO')?'<div class="box"><b>Próximo passo</b><p>'+esc(get('PROXIMO'))+'</p></div>':'')+
-   '<p class="mute sm">Os erros entraram no caderno. A gravação não fica salva: ela some quando você fecha o app.</p>',
+   '<p class="mute sm">Os erros entraram no caderno. A gravação fica no seu celular: o app guarda só a análise.</p>',
    '<button class="btn w" data-a="close">Fechar</button>')}
 function openSpeakList(){const o=spState();openSheet('Suas falas');
   put(o.recs.length?'<div class="list">'+o.recs.slice().reverse().map((r,i)=>'<button class="row" data-a="spopen" data-v="'+(o.recs.length-1-i)+'"><b>'+esc(r.t.slice(0,46))+'</b><span>'+esc(r.lv||'')+'</span><small>'+esc(dayLabel(r.d))+' · por '+esc(r.how)+'</small></button>').join('')+'</div>':'<p class="empty">Nenhuma fala gravada ainda.</p>','<button class="btn w" data-a="speak">Fazer a fala desta semana</button>')}
@@ -2121,11 +2106,11 @@ async function runAI(prompt,opts){opts=opts||{};const check=t=>{if(!opts.validat
   return pasteFlow(opts.title||'Usar outra IA',prompt,opts.hint,check)}
 /* copiar e colar: abre o painel, confere a resposta e só devolve quando estiver certa */
 let pasteRes=null,pastePrompt='',pasteCheck=null,pasteLast='';
-function pasteFlow(title,prompt,hint,check){if(pasteRes){pasteRes(null);pasteRes=null}
+function pasteFlow(title,prompt,hint,check,mid){if(pasteRes){pasteRes(null);pasteRes=null}
   pastePrompt=prompt;pasteCheck=check;drawer.classList.add('open');$('#dtitle').textContent=title;
   $('#dbody').innerHTML='<div class="wrap" style="padding-top:8px;padding-bottom:calc(32px + var(--sab))"><ol class="steps" style="padding-top:4px">'+
   '<li><span>Copie o pedido. Ele já leva tudo o que a IA precisa saber.</span><button class="btn small soft" data-a="pcopy">Copiar pedido</button><div id="pmanual"></div></li>'+
-  '<li><span>Cole numa conversa nova de uma IA gratuita: <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a>, <a href="https://chatgpt.com" target="_blank" rel="noopener">ChatGPT</a> ou <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a>.</span></li>'+
+  '<li>'+(mid||'<span>Cole numa conversa nova de uma IA gratuita: <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a>, <a href="https://chatgpt.com" target="_blank" rel="noopener">ChatGPT</a> ou <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a>.</span>')+'</li>'+
   '<li><span>'+esc(hint||'Quando a IA responder, toque no botão de copiar do bloco de código e cole aqui:')+'</span><textarea id="ppaste" style="min-height:200px;font-size:15px" placeholder="Cole a resposta da IA" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea><div id="perr"></div><button class="btn small" data-a="psave">Usar esta resposta</button></li></ol></div>';
   $('#dbody').scrollTop=0;return new Promise(res=>{pasteRes=res})}
 function pasteSave(){const v=($('#ppaste').value||'').trim();if(v.length<2){toast('Cole a resposta da IA primeiro.');return}
@@ -2377,7 +2362,7 @@ function drawShadow(){const s=SH;let pop=$('#wpop');if(pop)pop.classList.remove(
   setTimeout(()=>speak(s.s[s.i],false,$('#play')),250)}
 
 /* ---------- leitura de resposta da IA (tolerante a formatação) ---------- */
-const SECKEYS=['CORRIGIDO','TRADUCAO','CORRECOES','CRITERIOS','NIVEL','PONTOS','PROXIMO','DICAS','CONSERTADOS','FALTA','NOVOS','COMENTARIO','TRANSCRICAO','ONDE TRAVOU','MAIS NATURAL','CHUNKS','FLUENCIA'];
+const SECKEYS=['CORRIGIDO','TRADUCAO','CORRECOES','CRITERIOS','NIVEL','PONTOS','PROXIMO','DICAS','CONSERTADOS','FALTA','NOVOS','COMENTARIO','TRANSCRICAO','ONDE TRAVOU','MAIS NATURAL','CHUNKS','FLUENCIA','PRONUNCIA','RITMO E FLUIDEZ'];
 const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 function psec(raw){const out={};let cur=null;
   unent(raw).replace(/\r/g,'').split('\n').forEach(line=>{if(/^\s*```/.test(line))return;
@@ -2572,7 +2557,6 @@ mppick:v=>mpPick(v),
 speak:()=>openSpeak(),
 speaklist:()=>openSpeakList(),
 spopen:v=>openSpeakResult(+v),
-recgo:()=>{if(REC&&REC.state==='recording')recStop();else recStart()},
 spsend:(v,b)=>spSend(b),
 sched:()=>openSched(),
 prep:()=>openPrep(),
@@ -2606,6 +2590,10 @@ setdir:v=>{S.set.dir=v;save();render()},
 chm:v=>{chartM=v;chartI=null;render()},
 chpt:v=>{const i=+v;chartI=chartI===i?null:i;const el=$('#chbox');if(el)el.innerHTML=chartInner()},
 chtab:()=>chartTable(),
+spman:()=>spManual(spPrompt()),
+sptype:()=>openSpeakType(),
+sppend:()=>{const pd=spState().pend;if(pd)spManual(pd)},
+spdrop:()=>{const o=spState();o.pend=null;save();openSpeak()},
 repcopy:async()=>{try{await navigator.clipboard.writeText($('#rep').value);toast('Relatório copiado.')}catch(e){$('#rep').select();toast('Selecione e copie o texto.')}},
 repshare:async()=>{const tx=$('#rep').value;if(navigator.share){try{await navigator.share({title:'Fluent 27 · monthly report',text:tx});return}catch(e){if(e&&e.name==='AbortError')return}}try{await navigator.clipboard.writeText(tx);toast('Copiado. Cole no WhatsApp ou e-mail.')}catch(e){toast('Selecione e copie o texto.')}},
 free:v=>{closeSheet();
