@@ -54,6 +54,9 @@ svg.i{width:22px;height:22px;flex:none}
 .pagehead{padding:calc(22px + var(--sat)) 0 8px}
 .pagehead p{margin-top:6px}
 /* plano */
+.wrap.lift{margin-top:-56px;padding-bottom:0}
+.wrap.lift>.blk{margin-bottom:12px}
+.plan.nolift{margin-top:0}
 .plan{background:var(--card);border-radius:24px;box-shadow:var(--sh);margin-top:-56px;padding:18px;display:grid;gap:14px;border:1px solid var(--line)}
 .planhead{display:flex;align-items:center;gap:14px}
 .ring{width:60px;height:60px;flex:none;position:relative}
@@ -346,7 +349,7 @@ input[type=file]::file-selector-button{font:700 15px Figtree,sans-serif;min-heig
 .lvchip{display:inline-block;background:var(--surf);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;margin-bottom:4px}
 .schedbox{display:grid;gap:10px;margin-bottom:14px}
 .schedacts{display:flex;gap:8px;flex-wrap:wrap}
-.classcard{margin-bottom:14px}
+.classcard{margin-bottom:0}
 .errdrop{display:block;width:100%;text-align:center;color:var(--mute);padding:6px 0;min-height:40px;margin-top:4px;font-size:13.5px}
 .row.addon{grid-template-columns:1fr auto}.row.addon small{grid-column:1/-1}
 .co .exs{font-size:13.5px;color:var(--mute);border-left:2px solid var(--line);padding-left:8px;margin-top:4px}
@@ -1409,11 +1412,14 @@ hoje(){seenLessons();ensureWeekTasks();const t=today(),qs={card:queue('card'),ch
   let dt=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});dt=dt.charAt(0).toUpperCase()+dt.slice(1);
   const all=items().filter(i=>i.kind==='card'),seen=all.filter(i=>status(i.key)!=='new').length,firm=all.filter(i=>status(i.key)==='firm').length;
   const next=ORDER.find(k=>qs[k].length),lvAll=levels(monthKey(t)).all;
+  const pre=[],cs=classSoon(),lf=runLeft();
+  if(cs)pre.push('<button class="blk mission classcard" data-a="prep"><span class="tile t-recap">'+IC.recap+'</span><span><span class="t">Aula '+cs.when+(cs.hm?' às '+esc(cs.hm):'')+'</span><br><span class="s">5 minutos de preparação antes</span></span>'+IC.chev+'</button>');
+  if(lf)pre.push('<button class="blk mission resume" data-a="resume"><span class="tile t-card">'+IC.play+'</span><span><span class="t">Continuar de onde parou</span><br><span class="s">'+esc(KIND[S.run.k]?KIND[S.run.k].n:'Sessão')+' · faltam '+plural(lf,'item','itens')+'</span></span>'+IC.chev+'</button>');
+  const PRE=pre.length?'<div class="wrap lift">'+pre.join('')+'</div>':'';
   return'<header class="hero"><div class="wrap"><div class="top"><span class="date">'+esc(dt)+'</span><span style="display:flex;gap:8px;align-items:center"><span class="streak">'+IC.flame+(st?plural(st,'dia','dias'):'0 dias')+'</span><a class="gear" href="#ajustes" aria-label="Ajustes">'+IC.gear+'</a></span></div><h1>'+greet()+', Vic</h1></div></header>'+
   (PL=makePlan(qs,rcs),'')+
-  (()=>{const cs=classSoon();return cs?'<div class="wrap" style="padding-bottom:0"><button class="blk mission classcard" data-a="prep"><span class="tile t-recap">'+IC.recap+'</span><span><span class="t">Aula '+cs.when+(cs.hm?' às '+esc(cs.hm):'')+'</span><br><span class="s">5 minutos de preparação antes</span></span>'+IC.chev+'</button></div>':''})()+
-  (()=>{const lf=runLeft();return lf?'<div class="wrap" style="padding-bottom:0"><button class="blk mission resume" data-a="resume"><span class="tile t-card">'+IC.play+'</span><span><span class="t">Continuar de onde parou</span><br><span class="s">'+esc(KIND[S.run.k]?KIND[S.run.k].n:'Sessão')+' · faltam '+plural(lf,'item','itens')+'</span></span>'+IC.chev+'</button></div>':''})()+
-  '<div class="wrap"><div class="plan"><div class="planhead">'+ring(p,tgoal?null:(did?'✓':'–'))+'<div><h2>'+(tgoal?(mins>=tgoal?'Tempo de hoje feito':'Hoje'):(did?'Você já estudou hoje':'Hoje'))+'</h2><p class="mute sm">'+(mins?plural(mins,'minuto','minutos')+' hoje':'ainda não começou')+(tgoal?' de '+tgoal:'')+' · plano de ~'+PL.mins+' min</p></div></div>'+
+  PRE+
+  '<div class="wrap"><div class="plan'+(PRE?' nolift':'')+'"><div class="planhead">'+ring(p,tgoal?null:(did?'✓':'–'))+'<div><h2>'+(tgoal?(mins>=tgoal?'Tempo de hoje feito':'Hoje'):(did?'Você já estudou hoje':'Hoje'))+'</h2><p class="mute sm">'+(mins?plural(mins,'minuto','minutos')+' hoje':(did?'menos de 1 minuto hoje':'ainda não começou'))+(tgoal?' de '+tgoal:'')+' · plano de ~'+PL.mins+' min</p></div></div>'+
   '<div class="tmrow"><span class="mute sm" style="font-weight:700">Quanto tempo você tem hoje?</span><div class="seg full tm" role="group" aria-label="Tempo disponível">'+[[10,'10 min'],[20,'20 min'],[40,'40 min'],[0,'Tudo']].map(([v,n])=>'<button data-a="tm" data-v="'+v+'" aria-pressed="'+((S.set.tm||0)===v)+'">'+n+'</button>').join('')+'</div></div>'+
   (PL.recap.length?'<div class="blocks">'+PL.recap.map(r=>'<button class="blk mission" data-a="recap" data-v="'+esc(r.l.id)+'"><span class="tile t-recap">'+IC.recap+'</span><span><span class="t">Recap de '+stageLab(r.stage)+'</span><br><span class="s">'+(r.late?'Pendente há '+plural(r.late,'dia','dias'):'Hoje')+' · '+esc(r.l.title)+'</span></span>'+IC.chev+'</button>').join('')+'</div>':'')+
   '<div class="blocks">'+ORDER.filter(k=>PL.all?(k!=='err'||qs.err.length):PL.lim[k]>0).map(k=>blockRow(k,PL.lim[k],did).replace('data-a="block"','data-a="pblock"')).join('')+
