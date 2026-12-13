@@ -100,6 +100,18 @@ svg.i{width:22px;height:22px;flex:none}
 /* gráfico semanal */
 .co p.pro{display:flex;align-items:center;gap:10px;font-size:17px}
 .co p.pro .spk{margin:0}
+.rtext p.dl{padding-left:0}.who{display:inline-block;font:700 12px/1 Sora,Figtree,sans-serif;letter-spacing:.02em;padding:4px 8px;border-radius:999px;margin-right:6px;background:var(--coS);color:var(--coT);vertical-align:1px}
+.who.v1{background:var(--teS);color:var(--teT)}
+.dlwho{display:inline-block;justify-self:start;font:700 13px/1 Sora,Figtree,sans-serif;padding:6px 10px;border-radius:999px;background:var(--coS);color:var(--coT);margin:2px 0 4px}.dlwho.v1{background:var(--teS);color:var(--teT)}
+.cwword{font:800 34px/1.1 Sora,Figtree,sans-serif;margin:6px 0 14px;color:var(--ink)}
+.cwchips{margin:6px 0 4px;flex-wrap:wrap}
+.lvchip.cw-ok{background:var(--okS);color:var(--ok)}.lvchip.cw-part{background:var(--amS,#fff3d6);color:var(--amT,#8a5a00)}.lvchip.cw-no{background:var(--badS);color:var(--bad)}
+.ygctl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.ygctl2{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.ygctl2 .chip[aria-pressed=true]{background:var(--co);color:#fff}
+.ygbtn{display:inline-flex;align-items:center;gap:8px;padding:0 4px;min-height:40px;font-weight:700;color:var(--coT)}
+.ygbtn .i{width:18px;height:18px}
+#ygwrap iframe{max-width:100%;border-radius:12px}
 .steps.tight{margin:8px 0 0;gap:8px}
 .steps.tight li::marker{font-weight:800}
 .seg.chpick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;overflow:visible}
@@ -418,7 +430,7 @@ input[type=file]::file-selector-button{font:700 15px Figtree,sans-serif;min-heig
 .rs.now{border-color:var(--cr)}.rs.now small{color:var(--crT);font-weight:700}.rs.now span{background:var(--cr)}.rs.next span{background:var(--coS)}
 .rline{font-size:14px;font-weight:700;color:var(--coT)}.rline.late{color:var(--bad)}.rline.now{color:var(--crT)}
 nav.tabs a{position:relative}nav.tabs a.dot::after{content:"";position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--cr);box-shadow:0 0 0 2px var(--bg)}
-.goalbar{display:grid;gap:6px;font-size:13px;font-weight:600}.gb{height:8px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}.gb i{display:block;height:100%;background:#fff;border-radius:9px}
+.goalbar{display:grid;gap:6px;font-size:13px;font-weight:600}.gend{justify-self:end;font-size:11px;font-weight:700;opacity:.8;margin-top:-2px}.gb{height:8px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}.gb i{display:block;height:100%;background:#fff;border-radius:9px}
 .streakrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.streakrow b{display:block;font:800 26px/1 Sora,sans-serif}.streakrow span{font-size:13px;color:var(--mute)}
 .list .row span{font-size:15px}.list .row b{font:700 16px Sora,sans-serif}
 .skl{display:grid;gap:10px}
@@ -527,16 +539,19 @@ function items(){const out=[],en=dirOn('en'),pt=dirOn('pt');for(const l of lesso
   return out.concat(errItems(),etItems(),mpItems(),famItems(),my)}
 
 /* ---------- progresso ---------- */
-const DEF={v:3,upd:0,items:{},days:{},drafts:{},done:{},xp:{},ok:{},secs:{},mp:{},ec:{},errs:[],wl:[],ach:{},la:{},rc:{},rcd:[],best:0,perfect:0,errfix:0,nt:{day:0,c:0,k:0,l:0,x:0,e:0},set:{voice:'claude',accent:'en-US',nc:10,nk:5,nl:5,nmp:4,nx:6,ne:5,goal:50,rga:3,rgw:1,mwk:3,tm:0,rate:1,aimode:'auto'}};
+const DEF={v:3,upd:0,items:{},days:{},drafts:{},done:{},xp:{},ok:{},secs:{},mp:{},ec:{},errs:[],wl:[],ach:{},la:{},rc:{},rcd:[],best:0,perfect:0,errfix:0,nt:{day:0,c:0,k:0,l:0,x:0,e:0},set:{voice:'claude',accent:'en-US',nc:10,nk:5,nl:5,nmp:4,nx:6,ne:5,goal:50,rga:3,rgw:1,mwk:3,cwk:1,tm:0,rate:1,aimode:'auto'}};
 const fresh=o=>{const s=Object.assign(structuredClone(DEF),o||{});s.set=Object.assign({},DEF.set,s.set);s.nt=Object.assign({},DEF.nt,s.nt);return s};
 let S=fresh(lsGet('f27.state'));
 function save(){S.upd=Date.now();lsSet('f27.state',S);queueRemote();if(typeof fbQueue==='function')fbQueue()}
-function grade(key,q){/* q: 0 errei, 2 acertei, 3 fácil (1 = acertei com ajuda) */
+function grade(key,q){/* q: 0 errei, 2 acertei (1 = acertei com ajuda). A facilidade vem das sequências de acertos, não de um botão. */
   const t=today(),st=S.items[key]||{d:t,i:0,e:250,r:0,l:0,f:t};
   if(q===0){st.l++;st.r=0;st.i=0;st.e=Math.max(130,st.e-20);st.d=t+1}
   else{st.r++;
-    st.i=st.r===1?(q===3?4:1):st.r===2?(q===3?7:3):Math.round(st.i*st.e/100*(q===1?.7:q===3?1.3:1));
-    st.e=Math.max(130,st.e+(q===1?-10:q===3?15:0));st.i=Math.max(1,st.i);st.d=t+st.i}
+    const clean=!st.l;/* nunca errou este item */
+    const fast=q===3||(q===2&&clean);/* quem acerta de cara um item que nunca errou já sabia: espaça mais */
+    st.i=st.r===1?(fast?4:1):st.r===2?(fast?7:3):Math.round(st.i*st.e/100*(q===1?.7:1));
+    st.e=q===1?Math.max(130,st.e-10):st.r>=3?Math.min(330,st.e+(clean?10:5)):st.e;/* sequência longa: cresce mais depressa */
+    st.i=Math.min(120,Math.max(1,st.i));st.d=t+st.i}/* teto de 120 dias: o item sempre volta pra uma conferida */
   S.items[key]=st;S.days[t]=(S.days[t]||0)+1;save()}
 const status=k=>{const s=S.items[k];return !s?'new':s.i>=21?'firm':'learn'};
 function resetNew(){if(S.nt.day!==today())S.nt={day:today(),c:0,k:0,l:0,x:0,e:0}}
@@ -573,15 +588,21 @@ let spkEl=null;
 const setSpk=on=>{if(spkEl)spkEl.classList.toggle('speaking',on)};
 function pickVoice(){const all=speechSynthesis.getVoices(),vs=all.filter(v=>(v.lang||'').replace('_','-').startsWith(S.set.accent));
   return vs.find(v=>/enhanced|premium|aprimorad/i.test(v.name))||vs.find(v=>/samantha|daniel|ava|evan|serena/i.test(v.name))||vs[0]||all.find(v=>/^en/i.test(v.lang))}
-function sysSpeak(text,slow,done){if(!('speechSynthesis' in window)){toast('Sem voz neste navegador. Use a dica.');if(done)done();return}
-  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=S.set.accent;const v=pickVoice();if(v)u.voice=v;
+let DLGT=0;
+function voice2(v){const ac=S.set.accent,all=speechSynthesis.getVoices().filter(x=>/^en/i.test(x.lang||'')),
+  same=all.filter(x=>(x.lang||'').replace('_','-').startsWith(ac)&&x!==v),
+  ff=/samantha|ava|allison|susan|serena|karen|moira|tessa|fiona|victoria|kate|zoe|nicky|female/i.test(v?v.name:'');
+  const o=same.find(x=>ff!==/samantha|ava|allison|susan|serena|karen|moira|tessa|fiona|victoria|kate|zoe|nicky|female/i.test(x.name))||same[0]||all.find(x=>x!==v);
+  return o?{v:o,p:1}:{v:v,p:ff?.78:1.28}}
+function sysSpeak(text,slow,done,k){if(!('speechSynthesis' in window)){toast('Sem voz neste navegador. Use a dica.');if(done)done();return}
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=S.set.accent;let v=pickVoice();if(k===1){const o=voice2(v);v=o.v;u.pitch=o.p}if(v)u.voice=v;
   u.rate=(slow?.68:.95)*(S.set.rate||1);u.onend=u.onerror=()=>{setSpk(false);if(done)done()};setSpk(true);speechSynthesis.speak(u)}
-function speak(text,slow,el,done){setSpk(false);spkEl=el||null;const rt=S.set.rate||1;
-  if(CL.tts&&S.set.voice==='claude'){setSpk(true);
+function speak(text,slow,el,done,k){setSpk(false);spkEl=el||null;const rt=S.set.rate||1;
+  if(CL.tts&&S.set.voice==='claude'&&k==null){setSpk(true);
     CL.tts.speak(text,{language:'en',rate:Math.max(.7,Math.min(1.5,(slow?.7:1)*rt))}).then(()=>{setSpk(false);if(done)done()}).catch(e=>{setSpk(false);
       if(e&&e.code==='not_granted')CL.tts=null;if(!e||e.code!=='busy')sysSpeak(text,slow,done);else if(done)done()})}
-  else sysSpeak(text,slow,done)}
-function stopSpeak(){try{speechSynthesis.cancel()}catch(e){}try{CL.tts&&CL.tts.stop()}catch(e){}setSpk(false)}
+  else sysSpeak(text,slow,done,k)}
+function stopSpeak(){DLGT++;try{speechSynthesis.cancel()}catch(e){}try{CL.tts&&CL.tts.stop()}catch(e){}setSpk(false)}
 
 /* ---------- comparação de texto ---------- */
 function norm(s){s=String(s||'').toLowerCase().replace(/[’‘`]/g,"'").replace(/[“”"]/g,' ');
@@ -631,7 +652,9 @@ function track(it,q){const t=today(),m=monthKey(t),sk=SKILL[it.kind];
   const W=wkStat();W.n++;if(q>0)W.ok++;if(isRev(it)){W.pn++;if(q>0)W.pok++}}
 function wkStat(w){const a=S.wk=S.wk||{},k=w==null?weekOf(today()):w;return a[k]=a[k]||{n:0,ok:0,pn:0,pok:0,ln:0,lone:0}}
 const isRev=it=>/:(cr|xr):/.test(it.key||'')||/^err:/.test(it.key||'')||!!(it.d&&it.d.type==='tr');
-function logCat(cat){const m=monthKey(today());cat=String(cat||'Outros').trim().slice(0,40);if(!cat)return;S.ec[m]=S.ec[m]||{};S.ec[m][cat]=(S.ec[m][cat]||0)+1}
+function logCat(cat){const m=monthKey(today());cat=String(cat||'Outros').trim().slice(0,40);if(!cat)return;S.ec[m]=S.ec[m]||{};S.ec[m][cat]=(S.ec[m][cat]||0)+1;
+  const wk=weekOf(today());S.ecw=S.ecw||{};const o=S.ecw[wk]=S.ecw[wk]||{};o[cat]=(o[cat]||0)+1;
+  Object.keys(S.ecw).forEach(k=>{if(+k<wk-12)delete S.ecw[k]})}
 /* sequência com 1 dia de folga por semana */
 const weekOf=d=>Math.floor((d+3)/7);
 function streakInfo(){let n=0,t=today();const used=new Set();if(!S.days[t])t--;
@@ -755,7 +778,7 @@ function levelChart(){const ms=Object.keys(S.mp).sort();if(!ms.length)return'<p 
   const cs=pts.map((p,i)=>[X(i),y(Math.max(2,Math.min(5,p.s)))]);
   const path=cs.map((c,i)=>(i?'L':'M')+c[0].toFixed(1)+' '+c[1].toFixed(1)).join(' ');
   return'<svg viewBox="0 0 '+W+' '+H+'" class="tl-svg" role="img" aria-label="Evolução do nível estimado por mês">'+g+
-   '<line x1="'+x0+'" x2="'+x1+'" y1="'+y(5)+'" y2="'+y(5)+'" stroke="var(--cr)" stroke-dasharray="4 4"/><text x="'+x1+'" y="'+(y(5)-6)+'" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--crT)" font-family="Figtree,sans-serif">meta C1</text>'+
+   '<line x1="'+x0+'" x2="'+x1+'" y1="'+y(5)+'" y2="'+y(5)+'" stroke="var(--cr)" stroke-dasharray="4 4"/><text x="'+x1+'" y="'+(y(5)-6)+'" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--crT)" font-family="Figtree,sans-serif">C1</text>'+
    (cs.length>1?'<path d="'+path+'" fill="none" stroke="var(--coT)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>':'')+
    cs.map((c,i)=>'<circle cx="'+c[0]+'" cy="'+c[1]+'" r="5" fill="var(--coT)"/><text x="'+c[0]+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mute)" font-family="Figtree,sans-serif">'+MES[+pts[i].m.split('-')[1]-1].slice(0,3)+'</text>').join('')+'</svg>'}
 function topErrors(months){const agg={};(months||Object.keys(S.ec)).forEach(m=>{const e=S.ec[m]||{};for(const c in e)agg[c]=(agg[c]||0)+e[c]});return Object.entries(agg).sort((a,b)=>b[1]-a[1])}
@@ -831,7 +854,7 @@ function viewProgresso(){const cur=monthKey(today()),lv=levels(cur),si=streakInf
     const toC1=lv.all==null?0:Math.max(0,Math.min(100,Math.round((lv.all-1)/4*100)));
     c='<div class="lvhero"><div><span class="mute sm">Nível estimado</span><div class="lvbig">'+lvName(lv.all)+'</div><span class="sm">'+(lv.all==null?'Estude alguns dias para o app estimar seu nível.':lvPct(lv.all)+'% do caminho até o '+lvNext(lv.all))+'</span></div>'+
      '<div class="ladder">'+LV.map((l,i)=>'<span class="'+(lv.all!=null&&Math.floor(lv.all)-1===i?'on':lv.all!=null&&i<Math.floor(lv.all)-1?'past':'')+(l==='C1'?' goal':'')+'">'+l+'</span>').join('')+'</div>'+
-     '<div class="goalbar"><span>Meta: C1 em dezembro de 2027</span><span class="gb"><i style="width:'+toC1+'%"></i></span></div></div>'+
+     '<div class="goalbar"><span>Meta: rumo à fluência</span><span class="gb"><i style="width:'+toC1+'%"></i></span><span class="gend">C1</span></div></div>'+
      '<div class="sec"><h2>Medida honesta</h2>'+coldCard()+'</div>'+
      '<div class="sec"><h2>Últimos 7 dias</h2><div class="nums">'+[[studied+'/7','dias estudados'],[fmtMin(sum(S.secs)),'de estudo'],[wkN?Math.round(wkOk/wkN*100)+'%':'–','de acerto']].map(([a,b])=>'<div><b>'+a+'</b><span>'+b+'</span></div>').join('')+'</div></div>'+
      chartBlock()+
@@ -1204,7 +1227,7 @@ const MP=[
  {id:'price',a:'price',b:'prize',pa:'preço',pb:'prêmio',t:'prize termina com z vibrado.'},
  {id:'hit',a:'hit',b:'heat',pa:'bater',pb:'calor',t:'i curto contra ee longo.'},
  {id:'fill',a:'fill',b:'feel',pa:'encher',pb:'sentir',t:'i curto contra ee longo.'}];
-function mpItems(){return MP.map(d=>({key:'mp:'+d.id,kind:'mp',l:{id:'_mp',title:'Pares mínimos',guide:[],course:''},d}))}
+function mpItems(){return MP.concat(S.mpx||[]).map(d=>({key:'mp:'+d.id,kind:'mp',l:{id:'_mp',title:'Pares mínimos',guide:[],course:''},d}))}
 let MPQ=null;
 function showMP(it){const d=it.d,first=Math.random()<.5,tgt=first?d.a:d.b;
   MPQ={d,tgt};
@@ -1234,11 +1257,23 @@ const SPT=['Conte o que você fez no fim de semana passado, com começo, meio e 
  'Explique uma decisão difícil que você teve que tomar.'];
 const weekKey=()=>{const d=today();return d-((d+4)%7)};
 function spState(){const o=S.sp=S.sp||{recs:[],cur:null};o.recs=o.recs||[];return o}
+const SPS=['Você está numa reunião e precisa dar uma atualização de 1 minuto sobre o seu projeto: o que já foi feito, o que está travado e o que vem a seguir.',
+ 'Um colega discorda de uma ideia sua numa reunião. Responda com educação, explique o seu ponto e proponha um meio-termo.',
+ 'Você está no aeroporto e o seu voo foi cancelado. Explique o problema pro atendente e peça uma solução.',
+ 'Você chegou no hotel e o quarto não é o que você reservou. Explique o que aconteceu e peça uma solução.',
+ 'Explique o seu trabalho pra alguém que acabou de conhecer numa festa, de um jeito simples e interessante.',
+ 'Peça ajuda pra um colega com uma tarefa que você não sabe fazer, explicando o que já tentou.',
+ 'Você está num restaurante e veio o prato errado. Chame o garçom, explique e peça pra trocar sem constrangimento.',
+ 'Você precisa pedir informação na rua: está perdida e quer chegar a um lugar. Descreva pra onde vai e entenda o caminho.',
+ 'Dê um feedback construtivo pra um colega sobre um trabalho dele: o que ficou bom e o que pode melhorar.',
+ 'Conte pra um amigo estrangeiro como foi o seu dia, do jeito que você contaria numa conversa de verdade, sem pressa.',
+ 'Marque, remarque ou cancele um compromisso por telefone, explicando o motivo e propondo outra data.',
+ 'Convença um colega a mudar a forma de fazer uma tarefa, dando dois motivos.'];
 function spWeekDone(){return spState().recs.some(r=>r.w===weekKey())}
 function spPrompt(){const o=spState();const w=weekKey();
   if(o.cur&&o.cur.w===w)return o.cur;
   const last=lessons().slice(-1)[0],ch=(last?last.chunks||[]:[]).filter(d=>status(last.id+':k:'+d.id)!=='firm').slice(0,3).map(c=>c.en);
-  const t=SPT[Math.abs(w)%SPT.length];
+  const wn=Math.floor(Math.abs(w)/7),t=wn%3===2?SPT[wn%SPT.length]:SPS[(wn-Math.floor(wn/3))%SPS.length];
   o.cur={w,t,ch};save();return o.cur}
 
 function spMidStep(){return'<span>Abra o <a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a> numa conversa nova, anexe a gravação e cole o pedido <b>na mesma mensagem</b>. Ele ouve o áudio e devolve tudo de uma vez.</span>'+
@@ -1252,6 +1287,69 @@ async function spManual(p){const o=spState();o.pend={w:p.w,t:p.t,ch:p.ch,d:today
 function spPendHTML(){const o=spState(),pd=o.pend;if(!pd)return'';
   return'<div class="box flat"><b>Tem uma fala esperando a resposta da IA</b><p class="mute sm">Tema: '+esc(pd.t)+'</p>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-a="sppend">Colar a resposta</button><button class="btn small soft" data-a="spdrop">Descartar</button></div></div>'}
+/* ---------- explicar sem saber a palavra ---------- */
+const CWB=[
+ ['colher',['spoon'],'Em casa'],['tomada',['outlet','socket'],'Em casa'],['carregador',['charger'],'Em casa'],['abridor de latas',['can opener','opener'],'Em casa'],
+ ['guarda-chuva',['umbrella'],'Em casa'],['esponja de cozinha',['sponge'],'Em casa'],['rodo',['squeegee'],'Em casa'],['vassoura',['broom'],'Em casa'],
+ ['ralador',['grater'],'Em casa'],['panela de pressão',['pressure cooker'],'Em casa'],['varal',['clothesline'],'Em casa'],['sobras de comida',['leftovers'],'Em casa'],
+ ['cobertor',['blanket'],'Em casa'],['extensão elétrica',['extension cord','power strip'],'Em casa'],
+ ['bagagem de mão',['carry-on','hand luggage'],'Em viagem'],['escala (conexão)',['layover','stopover'],'Em viagem'],['cartão de embarque',['boarding pass'],'Em viagem'],
+ ['alfândega',['customs'],'Em viagem'],['reembolso',['refund'],'Em viagem'],['gorjeta',['tip'],'Em viagem'],['fila',['queue','line'],'Em viagem'],
+ ['achados e perdidos',['lost and found'],'Em viagem'],['rotatória',['roundabout'],'Em viagem'],['semáforo',['traffic light'],'Em viagem'],['faixa de pedestres',['crosswalk','crossing'],'Em viagem'],
+ ['catraca',['turnstile'],'Em viagem'],['a conta do restaurante',['bill','check'],'Em viagem'],['prato de entrada',['starter','appetizer'],'Em viagem'],
+ ['curativo',['band-aid','plaster','bandage'],'Em viagem'],['receita médica',['prescription'],'Em viagem'],['recibo',['receipt'],'Em viagem'],
+ ['prazo',['deadline'],'No trabalho'],['pauta da reunião',['agenda'],'No trabalho'],['planilha',['spreadsheet'],'No trabalho'],['nota fiscal',['invoice'],'No trabalho'],
+ ['crachá',['badge'],'No trabalho'],['marca-texto',['highlighter'],'No trabalho'],['grampeador',['stapler'],'No trabalho'],['quadro branco',['whiteboard'],'No trabalho'],
+ ['entregável',['deliverable'],'No trabalho'],['orçamento de um projeto',['budget','quote'],'No trabalho'],['cronograma',['schedule','timeline'],'No trabalho'],
+ ['adiar',['postpone','push back'],'No trabalho'],['pedir demissão',['quit','resign'],'No trabalho'],['ser promovido',['get promoted','promoted'],'No trabalho']];
+const CW_GAMBITS=["It's a thing you use to ","It's like a … but ","You find it in ","It's what you do when ","I forgot the word, but "];
+function cwWeek(){const w=weekKey(),done=(S.cw||[]).filter(x=>x.w===w).length,goal=S.set.cwk||0;return{done,goal,left:Math.max(0,goal-done)}}
+const cwPending=()=>cwWeek().left>0;
+function cwPick(){const used=new Set((S.cw||[]).slice(-40).map(x=>x.pt)),
+  pool=CWB.filter(x=>!used.has(x[0])),list=pool.length?pool:CWB,c=list[Math.floor(Math.random()*list.length)];
+  return{id:'cw'+Date.now().toString(36),w:weekKey(),pt:c[0],forbid:c[1],en:c[1][0],cat:c[2]}}
+function cwCur(){if(!S.cwp||S.cwp.w!==weekKey()){S.cwp=cwPick();save()}return S.cwp}
+const cwUsed=(txt,fb)=>fb.filter(f=>new RegExp('\\b'+f.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:s|es)?\\b','i').test(txt));
+function openCW(){const p=cwCur(),wk=cwWeek();openSheet('Sem a palavra');
+  put('<span class="kicker">'+esc(p.cat)+' · '+wk.done+' de '+wk.goal+' na semana</span>'+
+   '<div class="cwword" lang="pt-BR">'+esc(p.pt)+'</div>'+
+   '<p class="mute">A palavra sumiu da sua cabeça. Explique em inglês pra uma pessoa entender o que é, <b>sem dizer a palavra</b>. Fale em voz alta primeiro, sem pensar muito, e depois escreva do jeito que você falou.</p>'+
+   '<div class="chips cwchips" aria-label="Começos de frase">'+CW_GAMBITS.map((g,i)=>'<button class="chip" data-a="cwg" data-v="'+i+'">'+esc(g.trim())+'</button>').join('')+'</div>'+
+   '<label class="f">A sua explicação<textarea id="cwtx" rows="4" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Escreva em inglês"></textarea></label>'+
+   '<div id="cwstat"></div><button class="lnk" data-a="cwswap" style="padding:0;min-height:36px">Trocar a palavra</button>',
+   '<button class="btn w" data-a="cwsend">Ver como ficou</button>')}
+function cwPrompt(p,txt){return'Você é uma professora de inglês experiente e gentil.\n\n'+ctxLine()+
+ '\n\nA aluna está treinando uma habilidade de conversa: quando esquece uma palavra, explicar o que ela é com outras palavras, sem desistir. Ela precisava fazer alguém entender a palavra abaixo SEM dizê-la.\n\nPALAVRA EM PORTUGUÊS: '+p.pt+'\nPALAVRA EM INGLÊS (que ela não podia usar): '+p.forbid.join(' / ')+
+ '\n\nEXPLICAÇÃO DELA:\n---\n'+txt+'\n---\n\nResponda em português do Brasil, EXATAMENTE neste formato:\n\n'+
+ '## ENTENDEU\nNa primeira linha, só uma destas palavras: SIM, QUASE ou NÃO (um falante nativo que lesse só a explicação adivinharia a palavra?). Depois, uma ou duas frases dizendo o que ajudou e o que faltou.\n\n'+
+ '## PALAVRA\n(a palavra ou expressão em inglês mais natural pra isso, e uma segunda opção comum, se houver)\n\n'+
+ '## MELHOR\n(uma explicação curta e natural em inglês, no máximo duas frases, do jeito que um falante nativo explicaria sem dizer a palavra)\n\n'+
+ '## CORREÇÕES\n- trecho errado => trecho certo :: explicação curta da regra [categoria] | frase nova de exemplo em inglês | tradução dessa frase em português\n(só erros reais de gramática, vocabulário ou preposição, no máximo 4. Se não houver nenhum, escreva só: sem erros. Não conte como erro uma explicação simples: o objetivo é se fazer entender.)'+CODEBLOCK}
+async function cwSend(b){const p=cwCur(),txt=((($('#cwtx')||{}).value)||'').trim(),st=$('#cwstat');
+  if(txt.split(/\s+/).filter(Boolean).length<4){toast('Escreva uma frase inteira, nem que seja simples.');return}
+  const bad=cwUsed(txt,p.forbid);
+  if(bad.length){if(st)st.innerHTML='<div class="warnb"><b>Você usou a palavra</b><p>“'+esc(bad[0])+'” era justamente a que estava proibida. Explique de outro jeito.</p></div>';return}
+  if(b)b.disabled=true;if(st)st.innerHTML='<div class="ai">Lendo a sua explicação…</div>';
+  const r=await runAI(cwPrompt(p,txt),{label:'a explicação',title:'Explicar sem a palavra',validate:vSections(['ENTENDEU','PALAVRA'])});
+  if(b)b.disabled=false;if(!r){if(st)st.innerHTML='';return}
+  cwSave(p,txt,r.text)}
+function cwSave(p,txt,raw){const sec=psec(raw),fb=parseFb(raw);
+  if(fb)addErrors(fb,'sem-palavra:'+p.id);
+  const v=((sec.ENTENDEU||[]).join(' ').match(/^\s*(SIM|QUASE|N[ÃA]O)/i)||[])[1]||'';
+  S.cw=S.cw||[];S.cw.push({id:p.id,w:p.w,d:today(),pt:p.pt,en:p.en,txt,v:norm(v).toUpperCase(),raw:String(raw).slice(0,6000)});
+  S.cwp=null;S.days[today()]=(S.days[today()]||0)+1;save();checkAch();cwResult(S.cw[S.cw.length-1])}
+function cwResult(r){const sec=psec(r.raw),fb=parseFb(r.raw)||{cor:[]},g=k=>(sec[k]||[]).join('\n').trim(),
+  ent=g('ENTENDEU').replace(/^\s*(SIM|QUASE|N[ÃA]O)\W*/i,'').trim(),pal=g('PALAVRA'),mel=g('MELHOR'),
+  lab={SIM:['Deu pra entender','ok'],QUASE:['Quase lá','part'],NAO:['Ainda não deu','no']}[r.v]||['Resultado','part'],wk=cwWeek();
+  openSheet('Sem a palavra');
+  put('<div class="fblv"><span class="lvchip cw-'+lab[1]+'">'+lab[0]+'</span></div>'+
+   (ent?'<p>'+esc(ent)+'</p>':'')+
+   '<h3>A palavra era</h3><div class="co"><p class="pro" lang="en"><b>'+esc(pal.split(/\n|,|;/)[0].trim()||r.en)+'</b><button class="spk" data-a="say" data-v="'+esc(pal.split(/\n|,|;/)[0].trim()||r.en)+'" aria-label="Ouvir">'+IC.spk+'</button></p>'+(()=>{const o=pal.split(/\n|,|;/).map(x=>x.trim()).filter(Boolean).slice(1).join(' · ');return o?'<p class="mute">Também: '+esc(o)+'</p>':''})()+ygBtn(pal.split(/\n|,|;/)[0].trim()||r.en,'Ouvir em falas reais')+'</div>'+
+   '<h3>O que você disse</h3><div class="co"><p lang="en">'+esc(r.txt)+'</p></div>'+
+   (mel?'<h3>Uma explicação possível</h3><div class="co"><p class="pro" lang="en"><span>'+esc(mel)+'</span><button class="spk" data-a="say" data-v="'+esc(mel)+'" aria-label="Ouvir">'+IC.spk+'</button></p></div>':'')+
+   (fb.cor.filter(c=>c.w&&c.r).length?'<h3>O que corrigir</h3><div class="cors">'+fb.cor.filter(c=>c.w&&c.r).map(c=>'<div class="co"><p><s>'+esc(c.w)+'</s> → <ins>'+esc(c.r)+'</ins></p>'+(c.x?'<p class="mute">'+esc(c.x)+(c.c?' · '+esc(c.c):'')+'</p>':'')+(c.s?'<p class="exs">'+esc(c.s)+'</p>':'')+'</div>').join('')+'</div><p class="mute sm">Os erros entraram no caderno.</p>':'')+
+   '<p class="mute sm" style="margin-top:14px">'+(wk.left?'Faltam '+plural(wk.left,'exercício','exercícios')+' pra meta desta semana.':'Meta da semana feita. Dá pra fazer mais quando quiser.')+'</p>',
+   '<div class="grades" style="grid-template-columns:1fr 1fr"><button class="btn soft" data-a="cwopen">Outra palavra</button><button class="btn" data-a="close">Fechar</button></div>')}
 function openSpeak(){const p=spPrompt(),done=spWeekDone();openSheet('Fala da semana');
   put(spTaskHTML(p)+spPendHTML()+
    '<div class="box flat"><b>Como funciona</b><ol class="steps tight"><li><span>Grave a sua fala no celular, no app de gravação de voz. De 60 a 90 segundos. Não precisa ser perfeito: hesitar faz parte, e eu quero ouvir isso.</span></li>'+
@@ -1264,17 +1362,18 @@ function openSpeakType(){const p=spPrompt();openSheet('Fala da semana');
   put(spTaskHTML(p)+'<p class="mute sm">Escreva do jeito que você falaria, com as hesitações e tudo. A análise vem sem pronúncia e sem ritmo: pra isso precisa do áudio.</p>'+spTypeHTML()+'<div id="spstat"></div>',
    '<button class="btn w" data-a="spsend">Analisar o que escrevi</button>')}
 function spTaskHTML(p){return'<div class="kicker" style="color:var(--teT)">Tema da semana</div><div class="prompt" style="font-size:19px" lang="pt-BR">'+esc(p.t)+'</div>'+
-  (p.ch.length?'<div class="box flat"><b>Se couber, use</b><p class="mute sm">'+p.ch.map(esc).join(' · ')+'</p><p class="mute sm">Só sugestão. Fale solto: forçar trava mais do que ajuda.</p></div>':'')}
+  '<div class="tipb">'+IC.bulb+'<div><b>Sem ensaio</b><p>Não planeje. Leia o tema, respire e comece. Se travar, continue falando: troque a palavra, explique com outras ou recomece a frase.</p></div></div>'+(p.ch.length?'<div class="box flat"><b>Se couber, use</b><p class="mute sm">'+p.ch.map(esc).join(' · ')+'</p><p class="mute sm">Só sugestão. Fale solto: forçar trava mais do que ajuda.</p></div>':'')}
 function spTypeHTML(v){return'<label class="f">O que você disse (escreva do jeito que falou)<textarea id="sptx" rows="6" lang="en" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="So... I I went to the beach, and... it was nice">'+esc(v||'')+'</textarea></label>'}
 
 function spAnalysisPrompt(p,typed){return'Você é uma professora de inglês experiente e gentil, acostumada a ouvir brasileiros falando inglês.\n\n'+ctxLine()+
  '\n\nA aluna respondeu FALANDO em inglês a este tema: "'+p.t+'"'+(p.ch.length?'\nChunks que foram SUGERIDOS a ela, sem obrigação de usar: '+p.ch.join(', '):'')+
- (typed?'\n\nEla escreveu o que disse (pode estar incompleto):\n---\n'+typed+'\n---\nComo você não ouviu o áudio, NÃO invente nada sobre pronúncia ou ritmo: nas seções PRONÚNCIA e RITMO E FLUIDEZ escreva apenas "sem áudio".'
-        :'\n\nO áudio da fala dela está anexado nesta mensagem. Ouça o áudio inteiro antes de responder. Avalie uma FALA, não um texto: pronúncia, ritmo e construção ao vivo contam tanto quanto a gramática.')+
+ (typed?'\n\nEla escreveu o que disse (pode estar incompleto):\n---\n'+typed+'\n---\nComo você não ouviu o áudio, NÃO invente nada sobre pronúncia ou ritmo: nas seções PRONÚNCIA, PARES e RITMO E FLUIDEZ escreva apenas "sem áudio".'
+        :'\n\nO áudio da fala dela está anexado nesta mensagem. Ouça o áudio inteiro antes de responder. Ela foi orientada a NÃO planejar nem ensaiar, só começar e continuar falando; trate como fala espontânea, e se ela travou e continuou, isso é um ponto positivo. Avalie uma FALA, não um texto: pronúncia, ritmo e construção ao vivo contam tanto quanto a gramática.')+
  '\n\nResponda em português do Brasil, EXATAMENTE neste formato:\n\n'+
  '## TRANSCRIÇÃO\n(o que ela falou, em inglês, PALAVRA POR PALAVRA como saiu: mantenha hesitações como hmm, uh, er, repetições como "I... I... I was", começos de frase abandonados e pausas longas marcadas com reticências. NÃO conserte nada aqui, NÃO limpe, NÃO reescreva. É uma fala, não um texto.)\n\n'+
  '## PRONÚNCIA\n- palavra ou trecho em inglês | como saiu na voz dela | o que muda e como fazer\n'+
  '(até 6 linhas, começando pelo que mais atrapalha quem ouve. Olhe para: sílaba tônica no lugar errado, sons que não existem em português (th, o "i" curto de ship contra o longo de sheep, o æ de cat, o r inicial), -ed e -s do final que somem, vogal de apoio no fim da palavra ("milki" no lugar de milk) e palavra que ficou irreconhecível. A primeira coluna precisa ser a palavra em inglês escrita certo, sozinha, porque o app vai falar ela em voz alta. Se a pronúncia estiver boa, escreva uma linha só: - nada atrapalhou | - | e diga na seção seguinte o que já está bom.)\n\n'+
+ '## PARES\n- palavra que ela queria dizer | palavra parecida que soou no lugar | tradução da primeira em português | tradução da segunda em português | o que muda no som, em uma frase\n(só se a pronúncia dela trocou ou pode ser confundida com OUTRA palavra real do inglês que difere por um único som, como ship e sheep. Só pares reais, até 3, com as duas palavras escritas certo e sozinhas. Se não houver, escreva: nenhum.)\n\n'+
  '## RITMO E FLUIDEZ\n(duas a quatro frases sobre: a velocidade, onde caem as pausas (entre ideias, que é natural, ou no meio das frases, que trava), se as palavras se encadeiam ou saem picadas uma a uma, quantas muletas apareceram (like, you know, hmm, é) e se ela conseguiu levar a ideia até o fim. Diga também mais ou menos quantos segundos durou a fala.)\n\n'+
  '## ONDE TRAVOU\n- trecho :: o que parece ter acontecido (procurou a palavra, trocou de ideia no meio, repetiu pra ganhar tempo)\n(até 5 linhas; se ela falou solta, escreva - nada travou)\n\n'+
  '## CORREÇÕES\n- trecho errado => trecho certo :: explicação curta da regra [categoria] | frase nova de exemplo em inglês | tradução dessa frase em português\n(só erros reais de gramática, vocabulário ou preposição, no máximo 6. O trecho certo precisa querer dizer a mesma coisa que ela quis dizer. Não conte hesitação, repetição nem pronúncia como erro aqui: hesitar é fala normal e pronúncia tem seção própria.)\n\n'+
@@ -1289,10 +1388,20 @@ async function spSend(b){const p=spPrompt(),typed=((($('#sptx')||{}).value)||'')
   const r=await runAI(spAnalysisPrompt(p,typed),{long:true,label:'a análise',title:'Análise da fala',validate:vSections(['TRANSCRICAO','CORRECOES'])});
   if(b)b.disabled=false;if(!r){if(st)st.innerHTML='';return}
   spSave(p,r.text,'texto');}
+function mpFromSpeech(sec){const out=[];S.mpx=S.mpx||[];
+  plist(sec.PARES||[]).forEach(l=>{const c=l.split('|').map(x=>x.replace(/\*\*/g,'').trim());
+    const a=(c[0]||'').toLowerCase(),b=(c[1]||'').toLowerCase();
+    if(!/^[a-z']{2,14}$/.test(a)||!/^[a-z']{2,14}$/.test(b)||a===b)return;
+    const id='u-'+a+'-'+b;
+    if(MP.some(d=>(d.a===a&&d.b===b)||(d.a===b&&d.b===a))||S.mpx.some(d=>(d.a===a&&d.b===b)||(d.a===b&&d.b===a)))return;
+    const d={id,a,b,pa:c[2]||'',pb:c[3]||'',t:c[4]||'Escute a diferença entre os dois sons.',own:1};
+    S.mpx.push(d);out.push(d)});
+  if(S.mpx.length>30)S.mpx=S.mpx.slice(-30);return out}
 function spSave(p,raw,how){const o=spState(),sec=psec(raw);
   const fb=parseFb(raw);if(fb)addErrors(fb,'fala:'+weekKey());
+  const newMP=mpFromSpeech(sec);
   const lv=((sec.NIVEL||[]).join(' ').match(/\b([ABC][12])\b/)||[])[1]||'';
-  o.recs.push({id:'s'+Date.now().toString(36),w:weekKey(),d:today(),t:p.t,how,raw:String(raw).slice(0,20000),lv});
+  o.recs.push({id:'s'+Date.now().toString(36),w:weekKey(),d:today(),t:p.t,how,raw:String(raw).slice(0,20000),lv,mp:newMP.map(d=>d.a+' × '+d.b)});
   if(lv)S.wl.push({d:today(),l:lv});
   S.days[today()]=(S.days[today()]||0)+1;save();checkAch();
   openSpeakResult(o.recs.length-1)}
@@ -1305,7 +1414,8 @@ function openSpeakResult(i){const o=spState(),rec=o.recs[i];if(!rec)return;openS
   put('<div class="kicker" style="color:var(--teT)">'+esc(rec.t)+'</div>'+
    (rec.lv?'<span class="lvchip">Nível desta fala: '+esc(rec.lv)+'</span>':'')+
    '<h3>O que você falou</h3><div class="box flat"><p style="white-space:pre-wrap" lang="en">'+esc(get('TRANSCRICAO'))+'</p></div>'+
-   (pron.length?'<h3>Pronúncia</h3><div class="cors">'+pron.map(c=>'<div class="co"><p class="pro" lang="en"><b>'+esc(c[0])+'</b>'+(c[0].split(/\s+/).length<=4?'<button class="spk" data-a="say" data-v="'+esc(c[0])+'" aria-label="Ouvir">'+IC.spk+'</button>':'')+'</p>'+(c[1]&&c[1]!=='-'?'<p class="mute">saiu como <i>'+esc(c[1])+'</i></p>':'')+(c[2]?'<p>'+esc(c[2])+'</p>':'')+'</div>').join('')+'</div>':'')+
+   (pron.length?'<h3>Pronúncia</h3><div class="cors">'+pron.map(c=>'<div class="co"><p class="pro" lang="en"><b>'+esc(c[0])+'</b>'+(c[0].split(/\s+/).length<=4?'<button class="spk" data-a="say" data-v="'+esc(c[0])+'" aria-label="Ouvir">'+IC.spk+'</button>':'')+'</p>'+(c[1]&&c[1]!=='-'?'<p class="mute">saiu como <i>'+esc(c[1])+'</i></p>':'')+(c[2]?'<p>'+esc(c[2])+'</p>':'')+(c[0].split(/\s+/).length<=4?ygBtn(c[0],'Ouvir pessoas dizendo'):'')+'</div>').join('')+'</div>':'')+
+   (rec.mp&&rec.mp.length?'<p class="mute sm">Criei '+(rec.mp.length>1?'pares':'um par')+' pra você treinar o ouvido: <b>'+rec.mp.map(esc).join(', ')+'</b>. Eles entram em Praticar › Pares mínimos.</p>':'')+
    (pl.length?'<h3>Onde você travou</h3><div class="cors">'+pl.map(x=>{const i=splitItem(x);return'<div class="co"><p><mark>'+esc(i.w||x)+'</mark></p>'+(i.x?'<p class="mute">'+esc(i.x)+'</p>':'')+'</div>'}).join('')+'</div>':'')+
    (fb.cor.length?'<h3>O que corrigir</h3><div class="cors">'+fb.cor.map(c=>'<div class="co"><p><s>'+esc(c.w)+'</s> → <ins>'+esc(c.r)+'</ins></p>'+(c.x?'<p class="mute">'+esc(c.x)+(c.c?' · '+esc(c.c):'')+'</p>':'')+(c.s?'<p class="exs">'+esc(c.s)+'</p>':'')+'</div>').join('')+'</div>':'')+
    (nat.length?'<h3>Como soaria mais natural</h3><div class="cors">'+nat.map(c=>'<div class="co"><p><s>'+esc(c.w)+'</s> → <ins>'+esc(c.r)+'</ins></p>'+(c.x?'<p class="mute">'+esc(c.x)+'</p>':'')+'</div>').join('')+'</div>':'')+
@@ -1396,15 +1506,19 @@ function mastery(l){const keys=[...l.cards.map(d=>l.id+':c:'+d.id),...l.chunks.m
 
 const EST={card:.25,chunk:.5,listen:.8,mp:.35,ex:.6,err:.6};
 function etPending(){const wc=weakCat();return wc&&!(S.et&&S.et.w===weekOf(today())&&S.et.done)?wc:null}
+function fwLine(){const f=fwCur(),l=S.fwlast,w=weekOf(today());let h='';
+  if(l&&l.w===w-1&&l.base!=null){const d=l.now-l.base;h+='Semana passada, o foco era <b>'+esc(l.cat)+'</b>: '+plural(l.base,'erro','erros')+' → '+plural(l.now,'erro','erros')+(d<0?'. Melhorou.':d===0?'. Igual.':'. Ainda precisa de atenção.')+'<br>'}
+  if(f)h+='Foco desta semana: <b>'+esc(f.cat)+'</b>';
+  return h?'<p class="mute sm fwl" style="margin:0">'+h+'</p>':''}
 let PL=null;
-function makePlan(qs,rcs){const tm=S.set.tm||0,ks=['err','card','chunk','listen','mp','ex'],wc=etPending(),wm=weekMicro(),micro=wm.all.find(x=>!taskDone('mw:'+x.id)),rp=readPending();
-  if(!tm){const lim={};ks.forEach(k=>lim[k]=qs[k].length);const mins=Math.round(ks.reduce((a,k)=>a+lim[k]*EST[k],0)+rcs.length*5+(wc?5:0)+(micro?6:0)+(rp?7:0));return{lim,recap:rcs,et:wc,micro,read:rp,mins,all:true}}
+function makePlan(qs,rcs){const tm=S.set.tm||0,ks=['err','card','chunk','listen','mp','ex'],wc=etPending(),wm=weekMicro(),micro=wm.all.find(x=>!taskDone('mw:'+x.id)),rp=readPending(),cw=cwPending();
+  if(!tm){const lim={};ks.forEach(k=>lim[k]=qs[k].length);const mins=Math.round(ks.reduce((a,k)=>a+lim[k]*EST[k],0)+rcs.length*5+(wc?5:0)+(micro?6:0)+(rp?7:0)+(cw?4:0));return{lim,recap:rcs,et:wc,micro,read:rp,cw,mins,all:true}}
   let b=tm;const lim={err:0,card:0,chunk:0,listen:0,mp:0,ex:0},rec=[];rcs.forEach(r=>{if(b>=5){rec.push(r);b-=5}});
   const due=k=>qs[k].filter(it=>S.items[it.key]).length;
   ks.forEach(k=>{const n=Math.min(due(k),Math.floor(b/EST[k]+1e-9));lim[k]+=n;b-=n*EST[k]});
   ks.forEach(k=>{const n=Math.min(qs[k].length-lim[k],Math.floor(b/EST[k]+1e-9));lim[k]+=n;b-=n*EST[k]});
-  let et=null,mi=null,rd=false;if(wc&&b>=5){et=wc;b-=5}if(micro&&b>=6){mi=micro;b-=6}if(rp&&b>=7){rd=true;b-=7}
-  return{lim,recap:rec,et,micro:mi,read:rd,mins:Math.max(1,Math.round(tm-b)),all:false,left:ks.reduce((a,k)=>a+qs[k].length-lim[k],0)+rcs.length-rec.length}}
+  let et=null,mi=null,rd=false,cwd=false;if(wc&&b>=5){et=wc;b-=5}if(micro&&b>=6){mi=micro;b-=6}if(rp&&b>=7){rd=true;b-=7}if(cw&&b>=4){cwd=true;b-=4}
+  return{lim,recap:rec,et,micro:mi,read:rd,cw:cwd,mins:Math.max(1,Math.round(tm-b)),all:false,left:ks.reduce((a,k)=>a+qs[k].length-lim[k],0)+rcs.length-rec.length}}
 const V={
 progresso(){return viewProgresso()},
 leitura(){return viewLeitura()},
@@ -1421,10 +1535,12 @@ hoje(){seenLessons();ensureWeekTasks();const t=today(),qs={card:queue('card'),ch
   PRE+
   '<div class="wrap"><div class="plan'+(PRE?' nolift':'')+'"><div class="planhead">'+ring(p,tgoal?null:(did?'✓':'–'))+'<div><h2>'+(tgoal?(mins>=tgoal?'Tempo de hoje feito':'Hoje'):(did?'Você já estudou hoje':'Hoje'))+'</h2><p class="mute sm">'+(mins?plural(mins,'minuto','minutos')+' hoje':(did?'menos de 1 minuto hoje':'ainda não começou'))+(tgoal?' de '+tgoal:'')+' · plano de ~'+PL.mins+' min</p></div></div>'+
   '<div class="tmrow"><span class="mute sm" style="font-weight:700">Quanto tempo você tem hoje?</span><div class="seg full tm" role="group" aria-label="Tempo disponível">'+[[10,'10 min'],[20,'20 min'],[40,'40 min'],[0,'Tudo']].map(([v,n])=>'<button data-a="tm" data-v="'+v+'" aria-pressed="'+((S.set.tm||0)===v)+'">'+n+'</button>').join('')+'</div></div>'+
+  fwLine()+
   (PL.recap.length?'<div class="blocks">'+PL.recap.map(r=>'<button class="blk mission" data-a="recap" data-v="'+esc(r.l.id)+'"><span class="tile t-recap">'+IC.recap+'</span><span><span class="t">Recap de '+stageLab(r.stage)+'</span><br><span class="s">'+(r.late?'Pendente há '+plural(r.late,'dia','dias'):'Hoje')+' · '+esc(r.l.title)+'</span></span>'+IC.chev+'</button>').join('')+'</div>':'')+
   '<div class="blocks">'+ORDER.filter(k=>PL.all?(k!=='err'||qs.err.length):PL.lim[k]>0).map(k=>blockRow(k,PL.lim[k],did).replace('data-a="block"','data-a="pblock"')).join('')+
    (PL.et?'<button class="blk" data-a="ettrain"><span class="tile t-err">'+IC.err+'</span><span><span class="t">Treino dos seus erros</span><br><span class="s">'+esc(PL.et.cat)+' · '+plural(PL.et.n,'erro recente','erros recentes')+'</span></span>'+IC.chev+'</button>':'')+
    (PL.micro?'<button class="blk" data-a="write" data-v="mw:'+esc(PL.micro.id)+'"><span class="tile t-ex">'+IC.write+'</span><span><span class="t">Microescrita</span><br><span class="s">'+esc(PL.micro.gn)+' · '+weekMicro().done+' de '+weekMicro().all.length+' da semana</span></span>'+IC.chev+'</button>':'')+
+   (PL.cw?'<button class="blk" data-a="cwopen"><span class="tile t-listen">'+IC.bulb+'</span><span><span class="t">Explicar sem a palavra</span><br><span class="s">'+cwWeek().done+' de '+cwWeek().goal+' na semana · uns 4 min</span></span>'+IC.chev+'</button>':'')+
    (PL.read?'<button class="blk" data-a="readlib"><span class="tile t-read">'+IC.read+'</span><span><span class="t">Leitura da semana</span><br><span class="s">'+readSummary()+'</span></span>'+IC.chev+'</button>':'')+'</div>'+
   (!PL.all&&PL.left>0?'<p class="mute sm" style="margin:0">O resto ('+plural(PL.left,'atividade','atividades')+') fica pra quando você tiver mais tempo. As revisões vencidas continuam guardadas.</p>':'')+
   (()=>{const nk=ORDER.find(k=>PL.lim[k]>0);return nk?'<button class="btn w" data-a="pblock" data-v="'+nk+'">'+(did?'Continuar':'Começar')+'</button>':''})()+'</div>'+
@@ -1470,6 +1586,7 @@ praticar(){const qs={card:queue('card'),chunk:queue('chunk'),listen:queue('liste
    return grp('Produção',wm.done+' de '+wm.all.length+' microescritas na semana',
     '<button class="blk mission" data-a="speak"><span class="tile t-listen">'+IC.spk+'</span><span><span class="t">'+(spd?'Fala desta semana feita':'Gravar a fala da semana')+'</span><br><span class="s">'+(spd?'Pode gravar de novo quando quiser':'60 a 90 segundos sobre um tema')+'</span></span>'+IC.chev+'</button>'+
     (spn?'<button class="lnk" data-a="speaklist" style="padding:0;min-height:36px">Ver as falas anteriores</button>':'')+
+    (S.set.cwk>0||(S.cw||[]).length?'<button class="blk mission" data-a="cwopen" style="margin-top:12px"><span class="tile t-listen">'+IC.bulb+'</span><span><span class="t">Explicar sem a palavra</span><br><span class="s">'+cwWeek().done+' de '+cwWeek().goal+' na semana · quando a palavra some, explique em inglês</span></span>'+IC.chev+'</button>':'')+
     '<div class="list" style="margin-top:12px">'+ts.map(x=>{const d=wd(x.key),lv=taskLevels(x.key),st=d.fb.length>1?'versão '+d.fb.length:d.fb.length?'corrigido':d.t?'rascunho':'a fazer';
      return'<button class="topic" data-a="write" data-v="'+esc(x.key)+'"><b>'+esc(x.gn)+'</b><span class="pill '+(d.fb.length?'firm':d.t?'learn':'new')+'" style="grid-row:span 2">'+st+(lv.l2||lv.l1?' · '+esc(lv.l2||lv.l1):'')+'</span><small>'+esc(x.d.prompt.slice(0,64))+(x.d.prompt.length>64?'…':'')+'</small></button>'}).join('')+'</div><button class="btn soft" data-a="portfolio">Meu portfólio de textos</button>')})()+
   grp('Leitura',readSummary()+' na semana','<button class="blk mission" data-a="readlib"><span class="tile t-read">'+IC.read+'</span><span><span class="t">Ler um texto</span><br><span class="s">Textos curtos, atividades e shadowing</span></span>'+IC.chev+'</button>')+
@@ -1494,6 +1611,7 @@ ajustes(){const stp=(k,t,s)=>'<div class="set"><span><b>'+t+'</b><br><span class
   '<button class="btn small soft" data-a="test">'+IC.spk+' Testar voz</button></div></div>'+
   '<div class="sec"><h2>Estudo</h2><div class="box"><h3>Direção dos exercícios</h3><div class="seg" role="group">'+[['both','Os dois'],['en','Inglês → português'],['pt','Português → inglês']].map(([v,n])=>'<button data-a="setdir" data-v="'+v+'" aria-pressed="'+((S.set.dir||'both')===v)+'">'+n+'</button>').join('')+'</div><p class="mute sm">Reconhecer uma palavra em inglês e produzi-la a partir do português são duas habilidades separadas, com revisão separada. Com &quot;os dois&quot;, cada cartão e cada exercício aparece nos dois sentidos, em dias diferentes.</p><p class="mute sm">O app conta os dias em que você estudou e os minutos de cada dia. Não existe pontuação: o tamanho do dia você escolhe em Hoje, na pergunta sobre quanto tempo tem.</p></div></div>'+
   '<div class="sec"><h2>Metas de leitura</h2><div class="box">'+stp('rga','Textos criados por IA','por semana')+stp('rgw','Textos reais (Wikipedia)','por semana')+'</div></div>'+
+  '<div class="sec"><h2>Explicar sem a palavra</h2><div class="box">'+stp('cwk','Exercícios','por semana')+'<p class="mute sm">Você recebe uma palavra em português e explica em inglês sem dizê-la. É o que salva uma conversa quando a palavra some. Zero desliga.</p></div></div>'+
   '<div class="sec"><h2>Meta de escrita</h2><div class="box">'+stp('mwk','Microescritas','por semana')+'<p class="mute sm">Cada semana o app cria microescritas novas, variando o gênero: história, mensagem, e-mail, opinião, crítica e relato de viagem.</p></div></div>'+
   '<div class="sec"><h2>Ritmo diário</h2><div class="box">'+stp('nc','Cartões novos','por dia')+stp('nk','Chunks novos','por dia')+stp('nl','Frases de ditado novas','por dia')+stp('nx','Exercícios novos','por dia')+stp('ne','Erros do caderno novos','por dia')+'<p class="mute sm">As revisões não têm limite: o que vence no dia sempre aparece.</p></div></div>'+
   '<div class="sec"><h2>Inteligência artificial</h2><div class="box"><p>O app usa IA pra criar aulas, textos de leitura e treinos, corrigir textos e checar significados.</p><div class="seg full" style="grid-template-columns:1fr 1fr" role="group" aria-label="Como usar IA"><button data-a="aimode" data-v="auto" aria-pressed="'+(S.set.aimode!=='paste')+'">Gemini automático</button><button data-a="aimode" data-v="paste" aria-pressed="'+(S.set.aimode==='paste')+'">Sempre copiar e colar</button></div><p class="mute sm">'+(S.set.aimode==='paste'?'O app sempre te dá o pedido pronto pra colar em qualquer IA, e um campo pra colar a resposta.':'O app tenta o Gemini primeiro. Se ele falhar, aparece um aviso com a opção de copiar e colar em qualquer IA gratuita.')+'</p>'+
@@ -1578,7 +1696,8 @@ function showCard(it){const d=it.d;
    (d.note?'<div class="note">'+IC.bulb+'<span>'+esc(d.note)+'</span></div>':'')+'</div></div></div>',
    '<p class="hintline">Pense na resposta e toque no cartão</p>')}
 function flipCard(){const f=$('#flip');if(!f)return;f.classList.toggle('on');
-  if(f.classList.contains('on')&&!foot.querySelector('.grades'))setFoot('<div class="grades"><button class="btn g-bad" data-a="q" data-v="0">Errei<small>volta amanhã</small></button><button class="btn g-ok" data-a="q" data-v="2">Acertei</button><button class="btn g-easy" data-a="q" data-v="3">Fácil<small>espaça mais</small></button></div>')}
+  if(f.classList.contains('on')&&!foot.querySelector('.grades')){const it=Q&&Q[qi],en=it&&it.d&&it.d.en;
+    setFoot((en?'<div style="text-align:center;margin-bottom:6px">'+ygBtn(en)+'</div>':'')+'<div class="grades" style="grid-template-columns:1fr 1fr"><button class="btn g-bad" data-a="q" data-v="0">Errei<small>volta amanhã</small></button><button class="btn g-ok" data-a="q" data-v="2">Acertei</button></div>')}}
 /* ditado */
 function hintText(s,lv){const w=s.split(/\s+/);if(lv===1)return w.map(x=>'_'.repeat(Math.max(1,Math.min(x.replace(/[^\w']/g,'').length,9)))).join(' ');
   if(lv===2)return w.map(x=>x.replace(/^([^\w]*\w)([\w']*)/,(m,a,b)=>a+'_'.repeat(b.length))).join(' ');return s}
@@ -1674,6 +1793,7 @@ function chunkCheck(){const C=CH,d=C.d;C.done=true;
   setFoot('<div class="verdict"><span>'+(ok?IC.ok:IC.no)+'</span>'+(ok?'Isso!':'Quase lá')+'</div>'+
    '<div class="answer" style="background:var(--bg)"><p>'+esc(d.ex)+'</p><button class="spk" data-a="say" data-v="'+esc(d.ex)+'" aria-label="Ouvir">'+IC.spk+'</button></div>'+
    '<p class="trans"><span>Chunk</span><b>'+esc(d.en)+'</b> = '+esc(d.pt)+'</p>'+(d.use?'<p class="explain">'+esc(d.use)+'</p>':'')+
+   ygBtn(d.en)+
    '<button class="btn w go" data-a="q" data-v="'+(ok?2:0)+'">Continuar</button>',ok?'good':'bad');
   if(ok)speak(d.ex,false)}
 /* guia */
@@ -1704,7 +1824,34 @@ function openTopic(lid,tid){const l=L.get(lid),g=l&&l.guide.find(x=>x.id===tid);
   $('#dbody').innerHTML='<div class="wrap" style="padding-top:8px;padding-bottom:calc(32px + var(--sab))"><div class="read">'+(g.sub?'<span class="kicker" style="color:var(--coT)">'+esc(g.sub)+'</span>':'')+'<h1>'+esc(g.h)+'</h1>'+blocksHTML(g.blocks)+
   (nx?'<button class="topic" style="border:1px solid var(--line);border-radius:16px;margin-top:8px" data-a="topic" data-v="'+esc(lid+'|'+nx.id)+'"><small style="grid-row:1">Próximo tópico</small><b style="grid-row:2">'+esc(nx.h)+'</b><span style="grid-row:1/3;grid-column:2">'+IC.chev+'</span></button>':'')+'</div></div>';
   $('#dbody').scrollTop=0}
-function closeDrawer(keep){drawer.classList.remove('open');if(!keep&&pasteRes){const r=pasteRes;pasteRes=null;r(null)}stopSpeak()}
+/* ---------- falas reais (player do YouGlish, só carrega quando você toca) ---------- */
+let YGO=false,YGN=0,YGW=null,YGS=1;
+function ygLoad(){return new Promise((ok,no)=>{
+  if(window.YG&&window.YG.Widget){ok();return}
+  const t=setTimeout(()=>no('demorou'),12000);
+  window.onYouglishAPIReady=()=>{clearTimeout(t);ok()};
+  const sc=document.createElement('script');sc.src='https://youglish.com/public/emb/widget.js';sc.async=true;
+  sc.onerror=()=>{clearTimeout(t);no('rede')};document.head.appendChild(sc)})}
+const ygUrl=q=>'https://youglish.com/pronounce/'+encodeURIComponent(q)+'/english';
+const ygBtn=(q,txt)=>'<button class="lnk ygbtn" data-a="yg" data-v="'+esc(q)+'">'+IC.spk+(txt||'Ouvir em falas reais')+'</button>';
+async function openYG(q){q=String(q||'').replace(/\s+/g,' ').trim();if(!q)return;
+  if(!navigator.onLine){toast('Sem internet agora. Esse player precisa de conexão.');return}
+  drawer.classList.add('open');$('#dtitle').textContent='Falas reais';YGO=true;
+  const id='yg'+(++YGN),link='<a href="'+ygUrl(q)+'" target="_blank" rel="noopener">abrir no YouGlish</a>';
+  $('#dbody').innerHTML='<div class="wrap" style="padding-top:8px;padding-bottom:calc(32px + var(--sab))"><span class="kicker">Gente de verdade dizendo</span><h1 lang="en" style="margin:4px 0 12px">'+esc(q)+'</h1>'+
+   '<div id="ygstat" class="mute sm">Carregando os vídeos…</div><div id="ygwrap" style="margin:8px 0"><div id="'+id+'"></div></div>'+
+   '<div class="ygctl" id="ygctl" style="display:none"><button class="btn soft" data-a="ygn" data-v="prev">Anterior</button><button class="btn soft" data-a="ygn" data-v="rep">Repetir</button><button class="btn soft" data-a="ygn" data-v="next">Próximo</button></div>'+
+   '<div class="ygctl2" id="ygctl2" style="display:none"><button class="chip" data-a="ygn" data-v="slow" id="ygslow">'+IC.slow+'Devagar</button><span class="mute sm">Cada vídeo traz um sotaque diferente, como nos filmes.</span></div>'+
+   '<p class="mute sm">Vídeos do YouTube, buscados pelo <a href="https://youglish.com" target="_blank" rel="noopener">YouGlish</a>. Ao assistir você aceita os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Termos de Serviço do YouTube</a>. Se não carregar, tente '+link+'.</p></div>';
+  try{await ygLoad()}catch(e){const st=$('#ygstat');if(st)st.innerHTML='Não consegui carregar o player ('+(e==='demorou'?'a conexão demorou':'sem acesso ao YouGlish')+'). Tente '+link+'.';return}
+  if(!YGO||!$('#'+id))return;
+  const wrap=$('#ygwrap'),w=Math.max(280,Math.min(560,Math.round((wrap&&wrap.clientWidth)||340)));
+  try{const wd=new YG.Widget(id,{width:w,components:9,events:{
+      onFetchDone:()=>{const st=$('#ygstat');if(st)st.textContent='';['#ygctl','#ygctl2'].forEach(x=>{const e=$(x);if(e)e.style.display=''})},
+      onError:()=>{const st=$('#ygstat');if(st)st.innerHTML='Não achei esse trecho no YouGlish. Tente '+link+'.'}}});
+    YGW=wd;YGS=1;wd.fetch(q,'english')}
+  catch(e){const st=$('#ygstat');if(st)st.innerHTML='O player não abriu. Tente '+link+'.'}}
+function closeDrawer(keep){if(YGO){YGO=false;YGW=null;const b=$('#dbody');if(b)b.innerHTML=''}drawer.classList.remove('open');if(!keep&&pasteRes){const r=pasteRes;pasteRes=null;r(null)}stopSpeak()}
 let lessonTab='recap';
 /* ---------- páginas ---------- */
 function openLesson(id){const l=L.get(id);if(!l)return;const keep=sheet.classList.contains('open')&&$('#shtitle').textContent===l.title;openSheet(l.title);const m=mastery(l);
@@ -1885,12 +2032,12 @@ function fbHTML(f,i){const p=parseFb(f.raw),when=new Date(f.at).toLocaleDateStri
 /* ---------- escrita 2.0 ---------- */
 const GENRES=[
  {id:'story',n:'História',p:'Conte em 3 a 5 frases {t}.',c:['Começo, virada e final','Pelo menos 2 sequencers (suddenly, by the time, meanwhile…)'],t:['um dia em que tudo deu errado desde a manhã','a vez em que você perdeu alguma coisa importante','um encontro inesperado com alguém que você não via há anos','uma noite em que você não conseguiu dormir','a vez em que você chegou muito atrasada em algum lugar','um dia em que o tempo mudou tudo o que você tinha planejado','a primeira vez que você fez alguma coisa sozinha','uma mentira pequena que acabou crescendo']},
- {id:'msg',n:'Mensagem informal',p:'Escreva uma mensagem de WhatsApp (3 a 5 frases) {t}.',c:['Tom informal e natural','Uma pergunta pra pessoa no final'],t:['para uma amiga desmarcando um combinado de última hora','para um vizinho pedindo um favor','para o grupo da família combinando um almoço','para uma amiga que acabou de mudar de cidade','para alguém agradecendo por um presente','para uma amiga contando uma notícia boa','para um colega pedindo carona','para alguém se desculpando por ter esquecido um aniversário']},
- {id:'email',n:'E-mail formal',p:'Escreva um e-mail formal curto (4 a 6 frases) {t}.',c:['Saudação e despedida formais','Um pedido claro e educado (Could you…? / I would like to…)'],t:['para um hotel pedindo uma mudança na reserva','para uma loja reclamando de um produto que chegou quebrado','para um médico remarcando uma consulta','para o seu chefe pedindo uns dias de folga','para uma escola pedindo informações sobre um curso','para o síndico do prédio relatando um problema','para uma empresa cancelando uma assinatura','para um professor pedindo mais prazo em um trabalho']},
+ {id:'msg',n:'Mensagem informal',p:'Escreva uma mensagem de WhatsApp (3 a 5 frases) {t}.',c:['Tom informal e natural','Uma pergunta pra pessoa no final'],t:['para o seu chefe avisando que vai se atrasar para uma reunião','para um colega pedindo ajuda com uma tarefa urgente','para um colega de trabalho combinando o horário de uma call','para o motorista do aplicativo explicando onde você está','para uma amiga desmarcando um combinado de última hora','para um vizinho pedindo um favor','para o grupo da família combinando um almoço','para uma amiga que acabou de mudar de cidade','para alguém agradecendo por um presente','para uma amiga contando uma notícia boa','para um colega pedindo carona','para alguém se desculpando por ter esquecido um aniversário']},
+ {id:'email',n:'E-mail formal',p:'Escreva um e-mail formal curto (4 a 6 frases) {t}.',c:['Saudação e despedida formais','Um pedido claro e educado (Could you…? / I would like to…)'],t:['para o seu chefe pedindo mais prazo para uma entrega','para um colega explicando um atraso no projeto e propondo uma nova data','para um cliente confirmando uma reunião e enviando a pauta','para a companhia aérea pedindo a remarcação de um voo','para um hotel pedindo uma mudança na reserva','para uma loja reclamando de um produto que chegou quebrado','para um médico remarcando uma consulta','para o seu chefe pedindo uns dias de folga','para uma escola pedindo informações sobre um curso','para o síndico do prédio relatando um problema','para uma empresa cancelando uma assinatura','para um professor pedindo mais prazo em um trabalho']},
  {id:'opinion',n:'Opinião',p:'Dê sua opinião em 4 a 6 frases: {t}',c:['Opinião clara na primeira frase','Um motivo com exemplo','Um conector de contraste (however, although, on the other hand)'],t:['trabalhar de casa é melhor que trabalhar no escritório?','as pessoas deveriam aposentar o carro nas cidades grandes?','celular na escola: proibir ou não?','vale a pena pagar mais por comida orgânica?','redes sociais fazem mais bem ou mais mal?','todo mundo deveria aprender a cozinhar?','as compras online acabaram com as lojas de rua?','trabalhar quatro dias por semana funcionaria?']},
  {id:'review',n:'Crítica',p:'Escreva uma crítica curta (4 a 6 frases) de {t}.',c:['O que você gostou e o que não gostou','Adjetivos variados (não só good e bad)','Uma recomendação no final'],t:['um restaurante onde você comeu recentemente','um aplicativo que você usa todo dia','um lugar público da sua cidade (parque, biblioteca, estação)','um produto que você comprou e se arrependeu','um serviço de entrega que você usou','uma loja onde você foi bem atendida','um transporte que você pegou numa viagem','um curso ou aula que você fez']},
- {id:'how',n:'Explicação',p:'Explique em 4 a 6 frases {t}.',c:['Passos em ordem, com sequencers (first, then, after that, finally)','Um aviso ou dica no final'],t:['como chegar da sua casa até o centro da cidade','como você organiza a sua semana','como fazer uma receita simples que você sabe de cor','como alguém de fora deveria se virar na sua cidade','como você estuda inglês hoje','como economizar dinheiro no dia a dia','como escolher um lugar pra morar','como se preparar pra uma entrevista de emprego']},
- {id:'plan',n:'Planos e hipóteses',p:'Escreva 4 a 6 frases sobre {t}.',c:['Fale do futuro (will, going to) ou de hipótese (if…)','Um motivo pra cada escolha'],t:['o que você faria com uma semana livre e sem compromissos','como seria a sua vida se morasse em outro país','o que você quer que esteja diferente daqui a um ano','o que você faria se perdesse o celular numa viagem','como seria o seu trabalho ideal','o que você mudaria na sua rotina','o que faria se tivesse que recomeçar do zero em outra cidade','como você quer passar o próximo fim de semana']}];
+ {id:'how',n:'Explicação',p:'Explique em 4 a 6 frases {t}.',c:['Passos em ordem, com sequencers (first, then, after that, finally)','Um aviso ou dica no final'],t:['como funciona o seu processo de trabalho, para alguém novo no time','como você daria um feedback para um colega sem ofender','como se virar no aeroporto numa conexão curta','como chegar da sua casa até o centro da cidade','como você organiza a sua semana','como fazer uma receita simples que você sabe de cor','como alguém de fora deveria se virar na sua cidade','como você estuda inglês hoje','como economizar dinheiro no dia a dia','como escolher um lugar pra morar','como se preparar pra uma entrevista de emprego']},
+ {id:'plan',n:'Planos e hipóteses',p:'Escreva 4 a 6 frases sobre {t}.',c:['Fale do futuro (will, going to) ou de hipótese (if…)','Um motivo pra cada escolha'],t:['como você prepararia uma apresentação importante para o trabalho','o que você faria se perdesse uma conexão num país onde não fala a língua','o que você faria com uma semana livre e sem compromissos','como seria a sua vida se morasse em outro país','o que você quer que esteja diferente daqui a um ano','o que você faria se perdesse o celular numa viagem','como seria o seu trabalho ideal','o que você mudaria na sua rotina','o que faria se tivesse que recomeçar do zero em outra cidade','como você quer passar o próximo fim de semana']}];
 const GDET={pp:{n:'past perfect (had + particípio)',re:/\bhad\s+(?!been\b)[a-z]+(ed|en|wn|t|ne)\b/i},ppc:{n:'past perfect continuous (had been + -ing)',re:/\bhad\s+been\s+[a-z]+ing\b/i},pc:{n:'past continuous (was/were + -ing)',re:/\b(was|were)\s+[a-z]+ing\b/i}};
 const cleanPhrase=s=>String(s||'').replace(/\([^)]*\)/g,'').replace(/\b(someone|something|somebody|sb|sth)\b/gi,'').replace(/^to\s+/i,'').replace(/\s+/g,' ').trim();
 function phraseRe(p){const toks=norm(cleanPhrase(p)).split(' ').filter(Boolean);if(!toks.length)return null;
@@ -2009,7 +2156,7 @@ function bestText(m){const set=m?new Set(monthDays(m)):null;let best=null;
     const lv=fb.lvl||'',sc=LV.indexOf(lv);if(!best||sc>best.sc||(sc===best.sc&&when>best.when))best={t,sc,lv,when,text:fb.text}});return best}
 function openPortfolio(){openSheet('Portfólio');const ts=writeTasks().filter(t=>wd(t.key).t||wd(t.key).fb.length).map(t=>({t,d:wd(t.key)})).sort((a,b)=>((b.d.fb.slice(-1)[0]||{}).at||0)-((a.d.fb.slice(-1)[0]||{}).at||0));
   const best=bestText();
-  put('<p class="mute">Todos os seus textos, com o nível da versão 1 e da reescrita. Em dezembro de 2027, compare com os primeiros.</p>'+
+  put('<p class="mute">Todos os seus textos, com o nível da versão 1 e da reescrita. Daqui a alguns meses, compare com os primeiros.</p>'+
    (best?'<div class="box flat"><span class="kicker" style="color:var(--amT)">Seu melhor texto até agora · '+esc(best.lv||'–')+'</span><b>'+esc(best.t.gn)+'</b><p style="white-space:pre-wrap">'+esc(best.text)+'</p></div>':'')+
    (ts.length?'<div class="list">'+ts.map(({t,d})=>{const lv=taskLevels(t.key);return'<button class="topic" data-a="write" data-v="'+esc(t.key)+'"><b>'+esc(t.gn)+'</b><span class="pill '+(d.fb.length?'firm':'learn')+'" style="grid-row:span 2">'+(lv.l1?esc(lv.l1)+(lv.l2?' → '+esc(lv.l2):''):d.fb.length?'corrigido':'rascunho')+'</span><small>'+esc(t.d.prompt.slice(0,70))+(t.d.prompt.length>70?'…':'')+'</small></button>'}).join('')+'</div>':'<p class="empty">Seus textos aparecem aqui.</p>'),'')}
 async function gemini(prompt,opts){opts=opts||{};const key=gkey();if(!key)throw{code:'nokey'};
@@ -2088,7 +2235,7 @@ function jparse(raw){let s=unent(String(raw||'')).trim();const fence=s.match(/``
   const a=s.search(/[\[{]/);if(a<0)return null;const close=s[a]==='{'?'}':']',b=s.lastIndexOf(close);if(b<=a)return null;s=s.slice(a,b+1);
   const tries=[s,s.replace(/,\s*([}\]])/g,'$1'),s.replace(/[“”]/g,'"').replace(/,\s*([}\]])/g,'$1'),s.replace(/^\s*\/\/.*$/gm,'').replace(/[“”]/g,'"').replace(/,\s*([}\]])/g,'$1')];
   for(const x of tries){try{return JSON.parse(x)}catch(e){}}return null}
-function ctxLine(){const lv=readLevel();return'SOBRE A ALUNA: brasileira, nível de inglês estimado '+lv.base+', estuda para ficar fluente (nível C1) em 2027. Faz aulas de conversação (curso B2) e aprende melhor quando entende a lógica por trás das regras. Usa o inglês no trabalho e em viagens.'}
+function ctxLine(){const lv=readLevel(),f=S.fw&&S.fw.w===weekOf(today())?S.fw:null;return'SOBRE A ALUNA: brasileira, nível de inglês estimado '+lv.base+'. O objetivo dela é a fluência: falar com naturalidade e confiança, entender bem, e usar o inglês no trabalho, em viagens e pra assistir filmes sem legenda. Faz aulas de conversação (curso B2) e aprende melhor quando entende a lógica por trás das regras.'+(f?' Foco desta semana: '+f.cat+' (se ela errar isso, destaque e classifique o erro nesta categoria).':'')}
 function ctxGostos(){return ctxLine()+' Gosta de motion design e animação (Disney clássica, Pixar, Toy Story), viagens (Paris, Itália), dança (ballet, jazz, contemporâneo, sapateado), teatro musical e música popular brasileira.'}
 const JSON_RULES='\n\nFORMATO DA RESPOSTA (muito importante, o app vai ler a resposta automaticamente):\n- Responda SOMENTE com um JSON válido, dentro de UM único bloco de código ```json, sem nenhum texto antes ou depois.\n- Use aspas duplas nos nomes e nos textos. Dentro dos textos, não use aspas duplas: se precisar, use aspas simples.\n- Sem comentários e sem vírgula sobrando no fim de listas.\n- Se a resposta ficar longa, não resuma nem corte: escreva o JSON inteiro até o fim.';
 const SEC_RULES='\n\nFORMATO DA RESPOSTA (muito importante, o app vai ler a resposta automaticamente):\n- Use exatamente os títulos pedidos, cada um numa linha própria começando com ##.\n- Nas listas, um item por linha começando com "- " e use exatamente os separadores => e :: quando pedido.\n- Não use tabelas.\n- Coloque a resposta inteira dentro de UM único bloco de código (entre ```), sem nada antes ou depois, para eu copiar com o botão de copiar.';
@@ -2211,7 +2358,17 @@ async function createLesson(btn){if(!NL.slides)return;NL.tr=cleanTranscript(($('
   if(n){const l=L.get(L2.id);toast('Aula criada: '+(l?l.cards.length+' cartões, '+l.chunks.length+' chunks, '+l.exercises.length+' exercícios'+(l.fala&&((l.fala.errors||[]).length+(l.fala.natural||[]).length)?', e itens da sua fala no caderno de erros':''):'ok'));NL={slides:'',name:'',tr:''};closeSheet();location.hash='#aulas'}
   else toast('Algo deu errado ao juntar as partes. Tente de novo.')}
 /* ---------- treino semanal dos seus erros ---------- */
-function weakCat(){const now=monthKey(today()),ms=[now,prevMonth(now)],agg={};ms.forEach(m=>{const e=S.ec[m]||{};for(const c in e)if(!/^(Outros|Gramática)$/.test(c))agg[c]=(agg[c]||0)+e[c]});
+/* foco da semana: um tipo de erro que ganha peso no plano, medido pelos erros que aparecem de verdade */
+function fwCur(){const w=weekOf(today());let f=S.fw;if(f&&f.w===w)return f;
+  const ew=S.ecw||{};
+  if(f&&f.w===w-1)S.fwlast={w:f.w,cat:f.cat,base:f.base,now:(ew[f.w]||{})[f.cat]||0};
+  const agg={};[w-1,w-2].forEach(k=>{const e=ew[k]||{};for(const c in e)if(!/^(Outros|Gramática)$/.test(c))agg[c]=(agg[c]||0)+e[c]});
+  const top=Object.entries(agg).sort((a,b)=>b[1]-a[1])[0];
+  if(top&&top[1]>=2)S.fw={w,cat:top[0],base:(ew[w-1]||{})[top[0]]||0};
+  else{const mc=weakCatMonthly();S.fw=mc?{w,cat:mc.cat,base:null}:null}
+  save();return S.fw}
+function weakCat(){const f=fwCur();if(f){const m=monthKey(today());let n=0;[m,prevMonth(m)].forEach(k=>n+=((S.ec[k]||{})[f.cat])||0);return{cat:f.cat,n:Math.max(1,n),focus:true}}return weakCatMonthly()}
+function weakCatMonthly(){const now=monthKey(today()),ms=[now,prevMonth(now)],agg={};ms.forEach(m=>{const e=S.ec[m]||{};for(const c in e)if(!/^(Outros|Gramática)$/.test(c))agg[c]=(agg[c]||0)+e[c]});
   const top=Object.entries(agg).sort((a,b)=>b[1]-a[1])[0];return top&&top[1]>=3?{cat:top[0],n:top[1]}:null}
 function etPrompt(cat){const ex=(S.errs||[]).filter(e=>(e.c||'').toLowerCase()===cat.toLowerCase()).slice(-8);
   return'Você é uma professora de inglês experiente.\n\n'+ctxLine()+'\n\nTAREFA: crie um treino de 8 exercícios focado no ponto em que ela mais erra: "'+cat+'".'+(ex.length?'\n\nERROS REAIS DELA NESSE PONTO (use como base, sem repetir as frases iguais):\n'+ex.map(e=>'- '+e.w+' => '+e.r).join('\n'):'')+
@@ -2248,17 +2405,29 @@ const TOPICS=[
  {id:'musical',n:'Teatro musical',w:'musical theatre'},
  {id:'mpb',n:'Música brasileira',w:'Bossa nova'},
  {id:'viagem',n:'Viagens',w:'tourism Europe'},
- {id:'surpresa',n:'Surpresa',w:''}];
+ {id:'surpresa',n:'Surpresa',w:''},
+ {id:'sc-dlg-trab',n:'Conversa no trabalho',sc:1,fmt:'dialogue',ex:['dois colegas combinando como resolver um problema num projeto','um chefe e uma funcionária alinhando prazos de uma entrega','duas pessoas discordando com educação numa reunião','um colega pedindo ajuda a outro com uma tarefa urgente','uma conversa de feedback entre duas pessoas do time']},
+ {id:'sc-dlg-viag',n:'Conversa em viagem',sc:1,fmt:'dialogue',ex:['uma turista e um atendente de hotel resolvendo um problema com a reserva','um cliente e um garçom num restaurante, com um pedido errado','uma passageira e um atendente no aeroporto depois de um voo cancelado','uma pessoa perdida pedindo direções a um morador','dois viajantes escolhendo o que fazer no dia seguinte']},
+ {id:'sc-dlg-dia',n:'Conversa do dia a dia',sc:1,fmt:'dialogue',ex:['dois amigos combinando um programa de fim de semana','duas pessoas conversando sobre o dia em que tudo deu errado','um casal decidindo o que jantar, com opiniões diferentes','dois vizinhos conversando no elevador','uma pessoa remarcando um compromisso por telefone']},
+ {id:'sc-zap',n:'Conversa de WhatsApp',sc:1,fmt:'whatsapp',ex:['dois amigos combinando um encontro e mudando de plano na última hora','colegas de trabalho resolvendo um problema pelo chat do time','uma pessoa organizando uma viagem com amigos no grupo','um cliente e uma loja resolvendo um pedido atrasado']},
+ {id:'sc-email',n:'E-mail de trabalho',sc:1,fmt:'email',ex:['um e-mail pedindo mais prazo para uma entrega e a resposta','uma atualização de projeto enviada ao time, com próximos passos','um convite para reunião com pauta e a confirmação','um pedido de feedback e a resposta educada']},
+ {id:'sc-aviso',n:'Avisos e cardápios',sc:1,fmt:'real',ex:['avisos e anúncios de um aeroporto numa tarde de atrasos (portão alterado, embarque, bagagem)','o cardápio de um café com descrições dos pratos e avisos sobre alérgenos','as regras e avisos de um hotel entregues no check-in','instruções e avisos num transporte público de uma cidade grande']}];
+const SCEN=()=>TOPICS.filter(t=>t.sc);
 const TX=()=>{const a=lsGet('f27.texts');return Array.isArray(a)?a:[]};
 const saveTX=a=>lsSet('f27.texts',a.slice(-200));
 function readLevel(){const s=levels(monthKey(today())).all;const base=s==null?'B2':lvName(s);return{base,aim:LV[Math.min(5,LV.indexOf(base)+(s!=null&&s%1>.5?1:0))]}}
-function topicText(tp){if(tp.id==='aula'){const l=lessons().slice(-1)[0];return l?'o tema da aula "'+l.title+'" ('+l.summary+')':'um tema do dia a dia'}
-  if(tp.id==='surpresa'){const o=TOPICS.filter(x=>x.w);return topicText(o[Math.floor(Math.random()*o.length)])}
+function topicText(tp){if(tp.sc)return tp.ex[Math.floor(Math.random()*tp.ex.length)];if(tp.id==='aula'){const l=lessons().slice(-1)[0];return l?'o tema da aula "'+l.title+'" ('+l.summary+')':'um tema do dia a dia'}
+  if(tp.id==='surpresa'){const o=TOPICS.filter(x=>x.w&&!x.sc);return topicText(o[Math.floor(Math.random()*o.length)])}
   return tp.n.toLowerCase()}
 function lessonHooks(){const l=lessons().slice(-1)[0];if(!l)return'';return'\nSe couber naturalmente, use 2 ou 3 destes itens da última aula: '+l.chunks.slice(0,8).map(k=>k.en).concat(l.cards.slice(0,6).map(c=>c.en)).join(', ')+'.'}
 const READ_JSON='{\n "title": "título curto em inglês",\n "lvl": "B2",\n "text": "o texto, com os parágrafos separados por \\n\\n",\n "pt": "tradução completa do texto para o português, também com \\n\\n entre parágrafos",\n "glossary": [ {"w": "palavra ou expressão difícil, como aparece no texto", "pt": "tradução"} ],\n "vocab": [ {"w": "palavra ou expressão exatamente como aparece no texto", "pt": "tradução nesse contexto"} ],\n "questions": [ {"q": "pergunta de compreensão em inglês", "options": ["opção A", "opção B", "opção C"], "answer": 0, "explain": "por que, em português"} ],\n "tf": [ {"s": "afirmação em inglês sobre o texto", "a": true, "explain": "por que, em português"} ],\n "focus": {"h": "ponto de gramática ou chunk em destaque", "d": "explicação curta em português", "ex": ["frase do texto que mostra isso"]}\n}';
 const READ_RULES='\n- glossary: de 8 a 12 palavras ou expressões mais difíceis do texto.\n- vocab: TODAS as palavras de conteúdo do texto (substantivos, verbos, adjetivos, advérbios, nomes próprios difíceis) e TODAS as expressões de mais de uma palavra (chunks, phrasal verbs, collocations, expressões idiomáticas), cada uma uma vez, escritas exatamente como aparecem no texto, com a tradução nesse contexto. Pode deixar de fora só artigos, pronomes, preposições e verbos auxiliares.\n- questions: 4 perguntas de compreensão com 3 opções. "answer" é a posição da opção certa, começando em 0.\n- tf: 3 afirmações de verdadeiro (true) ou falso (false).\n- focus: 1 ponto de gramática ou chunk que aparece no texto.';
-function genPrompt(tp,lv){return'Você escreve leituras curtas para o app de estudos de uma aluna de inglês.\n\n'+ctxGostos()+'\n\nTAREFA: escreva um texto ORIGINAL em inglês sobre '+topicText(tp)+' e crie as atividades.\n\nREGRAS DO TEXTO:\n- Nível '+lv.aim+' (um pouco desafiador para ela), de 180 a 250 palavras, 3 ou 4 parágrafos, tom de revista: interessante e natural.\n- Só fatos conhecidos e verdadeiros. Não invente datas, números, nomes ou citações; se não tiver certeza, fale de forma geral.'+lessonHooks()+'\n\nRETORNE este JSON:\n'+READ_JSON+'\n\nREGRAS DAS ATIVIDADES:'+READ_RULES+JSON_RULES}
+const FMTRULES={
+ dialogue:'- É um DIÁLOGO entre DUAS pessoas, com 10 a 16 falas curtas (1 a 3 frases cada), de 150 a 230 palavras no total. Cada fala numa linha própria, no formato "Nome: fala", com os mesmos dois nomes o tempo todo.\n- Inglês falado de verdade: contrações (I\'m, don\'t, gonna só se soar natural), respostas curtas, "well,", "actually,", "I mean,", "sure", "no worries", interrupções leves. Nada de frases de livro.\n- Termine a conversa de um jeito natural, com a situação resolvida ou combinada.',
+ whatsapp:'- É uma CONVERSA DE WHATSAPP entre DUAS pessoas, com 12 a 20 mensagens curtas, de 120 a 200 palavras no total. Cada mensagem numa linha própria, no formato "Nome: mensagem", com os mesmos dois nomes o tempo todo.\n- Linguagem de chat real: frases curtas, abreviações comuns (omw, ok, thx, btw), perguntas rápidas, no máximo um emoji em palavras (não use emojis de verdade).',
+ email:'- São DOIS E-MAILS curtos de trabalho: o primeiro e a resposta, de 150 a 230 palavras no total. Cada e-mail com "Subject:", saudação, corpo e despedida, parágrafos separados por linha em branco.\n- Tom profissional e natural, como pessoas de verdade escrevem: claro, educado, direto, com expressões úteis ("I wanted to follow up", "Would it be possible to…", "Thanks for flagging this").',
+ real:'- É um conjunto de TEXTOS CURTOS REAIS do tipo descrito (avisos, anúncios, itens de cardápio, regras), de 150 a 230 palavras no total, cada item separado por linha em branco, no estilo exato que a pessoa encontraria na vida real.\n- Inclua o vocabulário prático que um viajante realmente precisa entender.'};
+function genPrompt(tp,lv){const sc=tp.sc;return'Você escreve leituras curtas para o app de estudos de uma aluna de inglês.\n\n'+ctxGostos()+'\n\nTAREFA: escreva um texto ORIGINAL em inglês sobre '+topicText(tp)+' e crie as atividades.\n\nREGRAS DO TEXTO:\n- Nível '+lv.aim+' (um pouco desafiador para ela).\n'+(sc?FMTRULES[tp.fmt]+'\n- É uma situação do dia a dia (trabalho, viagem ou vida social): o objetivo é ela entender e reproduzir inglês que vai usar de verdade.\n- No campo "text" do JSON, separe cada fala, mensagem ou item com uma linha em branco (\\n\\n).':'- De 180 a 250 palavras, 3 ou 4 parágrafos, tom de revista: interessante e natural.\n- Só fatos conhecidos e verdadeiros. Não invente datas, números, nomes ou citações; se não tiver certeza, fale de forma geral.')+lessonHooks()+'\n\nRETORNE este JSON:\n'+READ_JSON+'\n\nREGRAS DAS ATIVIDADES:'+READ_RULES+JSON_RULES}
 function actPrompt(title,text,lv){return'Você cria atividades de leitura para o app de estudos de uma aluna de inglês.\n\n'+ctxLine()+'\n\nTAREFA: crie as atividades para o texto abaixo (um artigo da Simple English Wikipedia).\n\nTÍTULO: '+title+'\nTEXTO:\n"""\n'+text+'\n"""\n\nRETORNE este JSON:\n'+READ_JSON.replace('"o texto, com os parágrafos separados por \\n\\n"','"" (deixe vazio, eu já tenho o texto)')+'\n\nREGRAS DAS ATIVIDADES:\n- lvl: o nível CEFR real do texto.'+READ_RULES+JSON_RULES}
 function parseRead(raw,forced){const o=jparse(raw);if(!o||typeof o!=='object')return null;if(forced)o.text=forced;if(typeof o.text!=='string'||o.text.split(/\s+/).length<60)return null;
   const arr=a=>Array.isArray(a)?a:[],D=unent;o.text=D(o.text).replace(/\\n/g,'\n');o.pt=D(o.pt||'').replace(/\\n/g,'\n');o.title=D(o.title||'');
@@ -2282,7 +2451,8 @@ function readSummary(){const g=readGoals();return'IA '+g.ai+'/'+g.ga+' · real '
 const readPending=()=>{const g=readGoals();return g.ai<g.ga||g.wiki<g.gw};
 function pickTopic(src){const recent=TX().slice(-3).map(x=>x.tid),w=weekOf(today());
   if(src==='ai'){const l=lessons().slice(-1)[0];if(l&&S.la[l.id]!=null&&today()-S.la[l.id]<=7&&!TX().some(x=>x.tid==='aula'&&weekOf(x.d)===w))return TOPICS.find(t=>t.id==='aula')}
-  let pool=TOPICS.filter(t=>t.w&&!recent.includes(t.id));if(!pool.length)pool=TOPICS.filter(t=>t.w);return pool[Math.floor(Math.random()*pool.length)]}
+  if(src==='ai'&&Math.random()<.6){let sp=SCEN().filter(t=>!recent.includes(t.id));if(!sp.length)sp=SCEN();return sp[Math.floor(Math.random()*sp.length)]}
+  let pool=TOPICS.filter(t=>t.w&&!t.sc&&!recent.includes(t.id));if(!pool.length)pool=TOPICS.filter(t=>t.w&&!t.sc);return pool[Math.floor(Math.random()*pool.length)]}
 async function newReading(btn,src){const tp=pickTopic(src),lv=readLevel(),st=$('#rstat');document.querySelectorAll('[data-a=rnew]').forEach(b=>b.disabled=true);
   const done=t=>{document.querySelectorAll('[data-a=rnew]').forEach(b=>b.disabled=false);if(st)st.innerHTML='';if(t)openReading(t.id)};
   if(src==='wiki'){st.innerHTML='<div class="ai">Buscando um texto real sobre '+esc(tp.n.toLowerCase())+'…</div>';
@@ -2292,23 +2462,28 @@ async function newReading(btn,src){const tp=pickTopic(src),lv=readLevel(),st=$('
     if(r){const x=parseRead(r.text,w.text);x.title=w.title;done(storeRead(x,{src:'wiki',topic:tp.n,tid:tp.id,url:w.url}))}else done(null);return}
   st.innerHTML='<div class="ai">Escrevendo um texto sobre '+esc(tp.id==='aula'?'o tema da aula':tp.n.toLowerCase())+'…</div>';
   const r=await runAI(genPrompt(tp,lv),{json:true,label:'o texto',title:'Texto de leitura',validate:checkRead()});
-  if(r)done(storeRead(parseRead(r.text),{src:'ai',topic:tp.n,tid:tp.id}));else done(null)}
+  if(r){const px=parseRead(r.text);if(px&&tp.fmt)px.fmt=tp.fmt;done(storeRead(px,{src:'ai',topic:tp.n,tid:tp.id}))}else done(null)}
 function goalCard(src){const g=readGoals(),n=src==='ai'?g.ai:g.wiki,goal=src==='ai'?g.ga:g.gw,ok=n>=goal&&goal>0;
   const dots=[...Array(Math.max(goal,n))].map((_,i)=>'<i class="'+(i<n?'on':'')+'"></i>').join('');
   return'<div class="gcard '+src+'"><div class="gtop"><span class="tile '+(src==='ai'?'t-read':'t-card')+'">'+(src==='ai'?IC.read:IC.globe)+'</span><span><b>'+(src==='ai'?'Textos criados por IA':'Textos reais')+'</b><small>'+(src==='ai'?'No seu nível, um tema diferente a cada texto':'Simple English Wikipedia: inglês de verdade, simplificado')+'</small></span></div>'+
    '<div class="gprog"><span class="gdots">'+dots+'</span><b>'+n+' de '+goal+' na semana'+(ok?' ✓':'')+'</b></div>'+
    '<button class="btn '+(ok?'soft':'')+' w" data-a="rnew" data-v="'+src+'">'+(src==='ai'?'Novo texto da IA':'Novo texto real')+'</button></div>'}
 function viewLeitura(){const a=TX().slice().reverse().sort((x,y)=>(x.done?1:0)-(y.done?1:0));
-  return'<div class="wrap"><div class="pagehead"><h1>Leitura</h1><p class="mute">Suas metas da semana. O app escolhe o tema de cada texto, variando entre a aula, animação, Disney e Pixar, Paris, Itália, dança, teatro musical, música brasileira e viagens.</p></div>'+
+  return'<div class="wrap"><div class="pagehead"><h1>Leitura</h1><p class="mute">Suas metas da semana.</p></div>'+
   '<div class="gcards">'+goalCard('ai')+goalCard('wiki')+'</div><div id="rstat" style="margin-top:12px"></div>'+
   '<div class="sec"><h2>Seus textos</h2>'+(a.length?'<div class="list">'+a.map(x=>'<button class="topic" data-a="ropen" data-v="'+esc(x.id)+'"><b>'+esc(x.title)+'</b><span class="pill '+(x.done?'firm':'new')+'" style="grid-row:span 2">'+(x.done?(x.score!=null?x.score+'%':'lido'):'a ler')+'</span><small>'+(x.src==='wiki'?'Texto real':'IA')+' · '+esc(x.topic)+' · '+esc(x.lvl)+'</small></button>').join('')+'</div>':'<p class="empty">Toque em um dos botões acima pra começar.</p>')+'</div></div>'}
 /* abrir e ler */
 let RD=null;
+const DLG_RE=/^\s*([A-Z][A-Za-z.'\- ]{0,16}):\s+(.+)$/,isDlg=x=>!!x&&(x.fmt==='dialogue'||x.fmt==='whatsapp');
+function dlgLines(text){const names=[],out=[];String(text).split(/\n+/).forEach(l=>{const m=l.match(DLG_RE);
+  if(m){let k=names.indexOf(m[1]);if(k<0){names.push(m[1]);k=names.length-1}out.push({who:m[1],v:k%2,t:m[2].trim()})}
+  else if(l.trim()&&out.length)out.push({who:'',v:out[out.length-1].v,t:l.trim()})});return out}
+function playDlg(lines,el){const tok=++DLGT;let i=0;const next=()=>{if(tok!==DLGT||i>=lines.length){if(tok===DLGT)setSpk(false);return}const l=lines[i++];speak(l.t,false,el,next,l.v)};next()}
 const wordsOf=s=>(s.match(/[A-Za-zÀ-ÿ'’-]+/g)||[]).length;
 function openReading(id){const x=TX().find(t=>t.id===id);if(!x)return;RD=x;openSheet(x.title);
   put('<div class="read"><span class="kicker">'+esc(x.topic)+' · '+esc(x.lvl)+'</span><h1>'+esc(x.title)+'</h1>'+
    '<div class="chips" style="justify-content:flex-start"><button class="chip" data-a="rplay" id="rplay">'+IC.spk+'Ouvir</button><button class="chip" data-a="shadow">'+IC.listen+'Shadowing</button></div>'+
-   '<div class="rtext">'+x.text.split(/\n+/).filter(s=>s.trim()).map(p=>'<p>'+paraHTML(p)+'</p>').join('')+'</div>'+
+   '<div class="rtext">'+(isDlg(x)&&dlgLines(x.text).length?dlgLines(x.text).map(l=>'<p class="dl">'+(l.who?'<b class="who v'+l.v+'">'+esc(l.who)+'</b> ':'')+paraHTML(l.t)+'</p>').join(''):x.text.split(/\n+/).filter(s=>s.trim()).map(p=>'<p>'+paraHTML(p)+'</p>').join(''))+'</div>'+
    '<p class="mute sm">Toque numa palavra pra ver a tradução. As expressões aparecem com fundo verde: toque nelas pra ver a expressão inteira. As sublinhadas são as mais difíceis.</p>'+
    (x.pt?'<details class="voc"><summary>Tradução do texto</summary><div style="padding:0 16px 16px;display:grid;gap:10px">'+unent(x.pt).split(/\n+/).map(p=>'<p>'+esc(p)+'</p>').join('')+'</div></details>':'')+
    (x.src==='wiki'&&x.url?'<p class="mute sm">Fonte: <a href="'+esc(x.url)+'" target="_blank" rel="noopener" style="color:var(--coT)">Simple English Wikipedia</a> (CC BY-SA).</p>':'')+
@@ -2357,18 +2532,19 @@ function finishRead(pct){const a=TX(),x=a.find(t=>t.id===RD.id);if(!x)return;con
   if(first){const t=today();S.wr=S.wr||{};S.wr[t]=(S.wr[t]||0)+wordsOf(x.text);S.rd=(S.rd||0)+1;addXP(15);save();checkAch();toast('Leitura concluída.')}}
 /* shadowing */
 let SH=null;
-function startShadow(){const sents=(RD.text.replace(/\n+/g,' ').match(/[^.!?]+[.!?]+["”’)]*|[^.!?]+$/g)||[]).map(s=>s.trim()).filter(s=>s.split(/\s+/).length>2);
+function startShadow(){if(isDlg(RD)){const ls=dlgLines(RD.text).filter(l=>l.t.split(/\s+/).length>1);if(ls.length){SH={s:ls.map(l=>l.t),v:ls.map(l=>l.v),w:ls.map(l=>l.who),i:0};drawShadow();return}}
+  const sents=(RD.text.replace(/\n+/g,' ').match(/[^.!?]+[.!?]+["”’)]*|[^.!?]+$/g)||[]).map(s=>s.trim()).filter(s=>s.split(/\s+/).length>2);
   SH={s:sents,i:0};drawShadow()}
 function drawShadow(){const s=SH;let pop=$('#wpop');if(pop)pop.classList.remove('open');
   if(s.i>=s.s.length){S.sh=(S.sh||0)+1;addXP(10);save();checkAch();openReading(RD.id);toast('Shadowing feito.');return}
   openSheet('Shadowing');
-  put('<div class="kicker">Ouça e repita junto, em voz alta · '+(s.i+1)+'/'+s.s.length+'</div><p class="prompt" style="font-size:24px;line-height:1.4">'+esc(s.s[s.i])+'</p><div class="player"><button class="play" id="play" data-a="shplay" aria-label="Ouvir a frase">'+IC.play+'</button><div class="chips"><button class="chip" data-a="shslow">'+IC.slow+'Devagar</button></div></div>'+
+  put('<div class="kicker">Ouça e repita junto, em voz alta · '+(s.i+1)+'/'+s.s.length+'</div>'+(s.w&&s.w[s.i]?'<div class="dlwho v'+s.v[s.i]+'">'+esc(s.w[s.i])+'</div>':'')+'<p class="prompt" style="font-size:24px;line-height:1.4">'+esc(s.s[s.i])+'</p><div class="player"><button class="play" id="play" data-a="shplay" aria-label="Ouvir a frase">'+IC.play+'</button><div class="chips"><button class="chip" data-a="shslow">'+IC.slow+'Devagar</button></div></div>'+
    '<div class="box flat"><b>Como fazer</b><ol class="steps" style="padding-left:20px;gap:6px"><li>Ouça a frase uma vez.</li><li>Toque de novo e fale junto com a voz, no mesmo ritmo.</li><li>Repita até sair natural, depois vá pra próxima.</li></ol></div>',
    '<div class="grades" style="grid-template-columns:1fr 2fr"><button class="btn soft" data-a="shback">Voltar ao texto</button><button class="btn" data-a="shnext">Próxima frase</button></div>');
-  setTimeout(()=>speak(s.s[s.i],false,$('#play')),250)}
+  setTimeout(()=>speak(s.s[s.i],false,$('#play'),null,s.v?s.v[s.i]:null),250)}
 
 /* ---------- leitura de resposta da IA (tolerante a formatação) ---------- */
-const SECKEYS=['CORRIGIDO','TRADUCAO','CORRECOES','CRITERIOS','NIVEL','PONTOS','PROXIMO','DICAS','CONSERTADOS','FALTA','NOVOS','COMENTARIO','TRANSCRICAO','ONDE TRAVOU','MAIS NATURAL','CHUNKS','FLUENCIA','PRONUNCIA','RITMO E FLUIDEZ'];
+const SECKEYS=['CORRIGIDO','TRADUCAO','CORRECOES','CRITERIOS','NIVEL','PONTOS','PROXIMO','DICAS','CONSERTADOS','FALTA','NOVOS','COMENTARIO','TRANSCRICAO','ONDE TRAVOU','MAIS NATURAL','CHUNKS','FLUENCIA','PRONUNCIA','RITMO E FLUIDEZ','PARES','ENTENDEU','PALAVRA','MELHOR'];
 const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 function psec(raw){const out={};let cur=null;
   unent(raw).replace(/\r/g,'').split('\n').forEach(line=>{if(/^\s*```/.test(line))return;
@@ -2501,10 +2677,10 @@ readlib:()=>{closeSheet();location.hash='#leitura'},
 rnew:(v,b)=>newReading(b,v),
 ptab:v=>{pTab=v;render();window.scrollTo(0,0)},
 ropen:v=>openReading(v),
-rplay:(v,b)=>{if(!RD)return;const txt=RD.text.replace(/\n+/g,' ');speak(CL.tts&&S.set.voice==='claude'?txt.slice(0,1990):txt,false,b)},
+rplay:(v,b)=>{if(!RD)return;if(isDlg(RD)){const ls=dlgLines(RD.text);if(ls.length){playDlg(ls,b);return}}const txt=RD.text.replace(/\n+/g,' ');speak(CL.tts&&S.set.voice==='claude'?txt.slice(0,1990):txt,false,b)},
 shadow:()=>startShadow(),
-shplay:(v,b)=>speak(SH.s[SH.i],false,b),
-shslow:()=>speak(SH.s[SH.i],true,$('#play')),
+shplay:(v,b)=>speak(SH.s[SH.i],false,b,null,SH.v?SH.v[SH.i]:null),
+shslow:()=>speak(SH.s[SH.i],true,$('#play'),null,SH.v?SH.v[SH.i]:null),
 shnext:()=>{SH.i++;drawShadow()},
 shback:()=>{stopSpeak();openReading(RD.id)},
 word:(v,b)=>wordPop(v,b),
@@ -2611,6 +2787,13 @@ kcheck:()=>chunkCheck(),
 khelp:()=>{CH.helped=true;const v=(($('#kans')||{}).value)||'';drawChunk();const el=$('#kans');if(el){el.value=v;$('#kcheck').disabled=!v.trim()}},
 topic:v=>{const[a,b]=v.split('|');openTopic(a,b)},
 dclose:()=>closeDrawer(),
+yg:v=>openYG(v),
+cwopen:()=>openCW(),
+cwsend:b=>cwSend(b),
+cwswap:()=>{S.cwp=cwPick();save();openCW()},
+cwg:v=>{const t=$('#cwtx');if(!t)return;const g=CW_GAMBITS[+v]||'';t.value=(t.value&&!/\s$/.test(t.value)?t.value+' ':t.value)+g;t.focus();t.setSelectionRange(t.value.length,t.value.length)},
+ygn:v=>{const w=YGW;if(!w)return;try{if(v==='next')w.next();else if(v==='prev')w.previous();else if(v==='rep')w.replay();
+    else if(v==='slow'){YGS=YGS===1?.75:1;w.setSpeed(YGS);const b=$('#ygslow');if(b)b.setAttribute('aria-pressed',YGS!==1)}}catch(e){}},
 ltab:v=>{const[id,tb]=v.split('|');lessonTab=tb;openLesson(id)},
 lfree:v=>{const[k,id]=v.split(':');const list=shuffle(items().filter(i=>i.kind===k&&i.l.id===id));closeSheet();startSession(k,list)},
 close:()=>closeSheet(),
