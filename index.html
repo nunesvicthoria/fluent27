@@ -513,7 +513,7 @@ ok:SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>',' stroke-width="3"'),
 no:SV('<path d="M7 7l10 10M17 7L7 17"/>',' stroke-width="3"'),
 flame:SV('<path d="M12 21c4 0 7-2.7 7-6.8 0-3.7-2.6-6-4-8.2-.6 2-1.6 3-2.8 3.4C12.6 6.6 11.5 4.6 9 3c.4 3.2-1.7 5.4-3 7.3A7 7 0 0 0 5 14.2C5 18.3 8 21 12 21z"/>'),
 play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>'};
-const KIND={cold:{n:'Teste frio',c:'recap',col:'var(--vi)',kc:'var(--viT)',s:'',lim:''},recap:{n:'Recap',c:'recap',col:'var(--cr)',kc:'var(--crT)',s:'',lim:''},err:{n:'Caderno de erros',c:'err',col:'var(--cr)',kc:'var(--crT)',s:'e',lim:'ne'},card:{n:'Cartões',c:'card',col:'var(--co)',kc:'var(--coT)',s:'c',lim:'nc'},chunk:{n:'Chunks',c:'chunk',col:'var(--vi)',kc:'var(--viT)',s:'k',lim:'nk'},listen:{n:'Ditado',c:'listen',col:'var(--cr)',kc:'var(--crT)',s:'l',lim:'nl'},mp:{n:'Pares mínimos',c:'listen',col:'var(--cr)',kc:'var(--crT)',s:'l',lim:'nmp'},ex:{n:'Exercícios',c:'ex',col:'var(--am)',kc:'var(--amT)',s:'x',lim:'nx'}};
+const KIND={cold:{n:'Teste frio',c:'recap',col:'var(--vi)',kc:'var(--viT)',s:'',lim:''},recap:{n:'Recap',c:'recap',col:'var(--cr)',kc:'var(--crT)',s:'',lim:''},err:{n:'Caderno de erros',c:'err',col:'var(--cr)',kc:'var(--crT)',s:'e',lim:'ne'},card:{n:'Cartões',c:'card',col:'var(--co)',kc:'var(--coT)',s:'c',lim:'nc'},chunk:{n:'Chunks',c:'chunk',col:'var(--vi)',kc:'var(--viT)',s:'k',lim:'nk'},listen:{n:'Ditado',c:'listen',col:'var(--cr)',kc:'var(--crT)',s:'l',lim:'nl'},mp:{n:'Pares mínimos',c:'listen',col:'var(--cr)',kc:'var(--crT)',s:'l',lim:'nmp'},ex:{n:'Exercícios',c:'ex',col:'var(--am)',kc:'var(--amT)',s:'x',lim:'nx'},smart:{n:'Treino livre',c:'card',col:'var(--co)',kc:'var(--coT)',s:'',lim:''}};
 
 /* ---------- aulas ---------- */
 const L=new Map();
@@ -1121,10 +1121,20 @@ function drawSearch(){const q=(($('#gq')||{}).value)||'';SQ=q;const el=$('#gres'
 /* ---------- famílias de palavras ---------- */
 const FAM=()=>{const a=lsGet('f27.fam');return Array.isArray(a)?a:[]};
 const saveFAM=a=>lsSet('f27.fam',a.slice(-300));
-function famItems(){return FAM().filter(f=>f&&f.base&&Array.isArray(f.q)&&f.q.length).flatMap(f=>
-  f.q.map((q,i)=>({key:'fam:'+f.id+':'+i,kind:'ex',l:{id:'_fam',title:'Famílias de palavras',guide:[],course:''},
-    d:{id:f.id+'-'+i,type:'fam',base:f.base,forms:f.forms||[],prompt:q.s,answers:[q.a],explain:q.x||'',pt:q.pt||'',lvl:f.lvl||''}})))}
-function famCands(){const seen=new Set(FAM().map(f=>norm(f.base)));
+/* uma família só vale se tiver pelo menos duas formas diferentes (contando a base) e cada exercício pedir uma forma que não seja a própria base */
+const famN=w=>norm(String(w||'').trim());
+function famForms(f){const o=new Set((f.forms||[]).map(x=>famN(x&&x.w)).filter(Boolean));if(f.base)o.add(famN(f.base));return o}
+function famQok(f,q){return!!(q&&q.s&&q.a&&String(q.s).indexOf('___')>=0&&famN(q.a)!==famN(f.base))}
+function famValid(f){return!!(f&&f.base&&Array.isArray(f.q)&&famForms(f).size>=2&&f.q.some(q=>famQok(f,q)))}
+const FAMV=()=>FAM().filter(famValid);
+const FAMX=()=>{const a=lsGet('f27.famx');return Array.isArray(a)?a:[]};
+const addFAMX=a=>{const c=FAMX(),n=new Set(c.map(famN));a.forEach(w=>{if(w&&!n.has(famN(w))){c.push(String(w));n.add(famN(w))}});lsSet('f27.famx',c.slice(-200))};
+function famPTmap(){const m=new Map();lessons().forEach(l=>l.cards.forEach(c=>{if(c.en&&c.pt&&!m.has(famN(c.en)))m.set(famN(c.en),c.pt)}));
+  (S.mycards||[]).forEach(c=>{if(c.en&&c.pt&&!m.has(famN(c.en)))m.set(famN(c.en),c.pt)});return m}
+function famItems(){const pm=famPTmap();return FAMV().flatMap(f=>
+  f.q.map((q,i)=>famQok(f,q)?({key:'fam:'+f.id+':'+i,kind:'ex',l:{id:'_fam',title:'Famílias de palavras',guide:[],course:''},
+    d:{id:f.id+'-'+i,type:'fam',base:f.base,bpt:pm.get(famN(f.base))||f.bp||'',forms:f.forms||[],prompt:q.s,answers:[q.a],explain:q.x||'',pt:q.pt||'',lvl:f.lvl||''}}):null).filter(Boolean))}
+function famCands(){const seen=new Set(FAM().map(f=>norm(f.base)).concat(FAMX().map(famN)));
   return items().filter(i=>i.kind==='card'&&!i.rev&&status(i.key)!=='new')
     .map(i=>i.d).filter(d=>d&&d.en&&!/\s/.test(d.en.trim())&&!seen.has(norm(d.en))).slice(0,12)}
 function famPrompt(words){return'Você é professora de inglês.\n\n'+ctxLine()+
@@ -1132,11 +1142,14 @@ function famPrompt(words){return'Você é professora de inglês.\n\n'+ctxLine()+
  '\n\nRETORNE este JSON:\n{"familias":[{\n "base":"a palavra",\n "forms":[{"w":"decide","p":"verbo"},{"w":"decision","p":"substantivo"},{"w":"decisive","p":"adjetivo"},{"w":"decisively","p":"advérbio"}],\n'+
  ' "q":[{"s":"frase em inglês com ___ no lugar da palavra","a":"a forma certa","pt":"tradução da frase completa","x":"por que é essa forma, em português"}]\n}]}\n\n'+
  'REGRAS:\n- Só formas que existem de verdade. Se a palavra não tiver substantivo ou advérbio, deixe de fora.\n'+
+ '- A lista "forms" TEM QUE incluir a própria palavra e pelo menos mais uma forma diferente (por exemplo, overwhelmed → overwhelm, overwhelming, overwhelmingly). Inclua as formas derivadas que mudam a função da palavra, como o -ing e o -ed usados como adjetivo.\n'+
+ '- Se a palavra NÃO tiver nenhuma outra forma real (por exemplo, harbinger), não monte a família: coloque a palavra na lista "sem_familia" do JSON, no mesmo nível de "familias".\n'+
  '- Cada palavra precisa de 2 exercícios, cada um pedindo uma FORMA DIFERENTE da base (nunca a própria base nos dois).\n'+
  '- As frases são do dia a dia, curtas, e a lacuna ___ só pode ter uma resposta possível.\n'+
  '- Nunca escreva a resposta em outro lugar da frase.'+JSON_RULES}
 function checkFam(t){const o=jparse(t);if(!o)return'A resposta não é um JSON que eu consiga ler.';
   const a=o.familias||o.families||[];
+  if((!Array.isArray(a)||!a.length)&&Array.isArray(o.sem_familia)&&o.sem_familia.length)return true;
   if(!Array.isArray(a)||!a.length)return'Faltou a lista "familias".';
   return a.some(f=>f&&f.base&&Array.isArray(f.q)&&f.q.length&&f.q.every(q=>q&&q.s&&q.a))?true:'Cada família precisa de base e da lista q com s e a.'}
 async function famMake(b){const w=famCands();
@@ -1144,17 +1157,79 @@ async function famMake(b){const w=famCands();
   const st=$('#famstat');if(b)b.disabled=true;if(st)st.innerHTML='<div class="ai">Montando as famílias…</div>';
   const r=await runAI(famPrompt(w.map(d=>d.en)),{json:true,long:true,label:'as famílias',title:'Famílias de palavras',validate:checkFam});
   if(b)b.disabled=false;if(!r){if(st)st.innerHTML='';return}
-  const o=jparse(r.text)||{},all=FAM(),have=new Set(all.map(f=>norm(f.base)));let n=0;
+  const o=jparse(r.text)||{},all=FAM(),have=new Set(all.map(f=>norm(f.base)));let n=0;const pm=famPTmap(),no=[];
+  (o.sem_familia||[]).forEach(w=>no.push(String(w)));
   (o.familias||o.families||[]).forEach(f=>{if(!f||!f.base||have.has(norm(f.base)))return;
-    const q=(f.q||[]).filter(x=>x&&x.s&&x.a&&String(x.s).indexOf('___')>=0&&norm(x.s).indexOf(norm(x.a))<0);
-    if(!q.length)return;have.add(norm(f.base));n++;
-    all.push({id:'f'+Date.now().toString(36)+n,base:String(f.base),forms:(f.forms||[]).filter(x=>x&&x.w),q:q.slice(0,2)})});
-  saveFAM(all);if(st)st.innerHTML='';toast(n?n+' famílias criadas.':'Nada novo pra criar.');openFam()}
-function openFam(){const all=FAM();openSheet('Famílias de palavras');
+    const nf={id:'f'+Date.now().toString(36)+n,base:String(f.base),bp:pm.get(famN(f.base))||(w.find(d=>famN(d.en)===famN(f.base))||{}).pt||'',forms:(f.forms||[]).filter(x=>x&&x.w),
+      q:(f.q||[]).filter(x=>x&&x.s&&x.a&&String(x.s).indexOf('___')>=0&&norm(x.s).indexOf(norm(x.a))<0)};
+    nf.q=nf.q.filter(x=>famQok(nf,x));
+    if(!famValid(nf)){no.push(nf.base);return}
+    have.add(norm(f.base));n++;nf.q=nf.q.slice(0,2);all.push(nf)});
+  addFAMX(no);
+  saveFAM(all);if(st)st.innerHTML='';toast(n?n+' famílias criadas.'+(no.length?' '+no.length+(no.length===1?' palavra ficou de fora':' palavras ficaram de fora')+' por não ter variações.':''):'Nada novo pra criar.');openFam()}
+/* famílias antigas que ficaram com uma forma só: o app completa com IA ou tira do treino */
+function famBroken(){return FAM().filter(f=>f&&f.base&&!famValid(f))}
+async function famFix(b){const bad=famBroken().slice(0,12);if(!bad.length)return;
+  const st=$('#famstat');if(b)b.disabled=true;if(st)st.innerHTML='<div class="ai">Completando as famílias…</div>';
+  const r=await runAI(famPrompt(bad.map(f=>f.base)),{json:true,long:true,label:'as famílias',title:'Completar famílias de palavras',validate:checkFam});
+  if(b)b.disabled=false;if(!r){if(st)st.innerHTML='';return}
+  const o=jparse(r.text)||{},all=FAM(),pm=famPTmap();let ok=0;const gone=[];
+  const by={};(o.familias||o.families||[]).forEach(f=>{if(f&&f.base)by[famN(f.base)]=f});
+  bad.forEach(old=>{const f=by[famN(old.base)],i=all.findIndex(x=>x.id===old.id);if(i<0)return;
+    const nf={id:old.id,base:old.base,bp:old.bp||pm.get(famN(old.base))||'',lvl:old.lvl,forms:f?(f.forms||[]).filter(x=>x&&x.w):[],
+      q:f?(f.q||[]).filter(x=>x&&x.s&&x.a&&String(x.s).indexOf('___')>=0&&norm(x.s).indexOf(norm(x.a))<0):[]};
+    nf.q=nf.q.filter(x=>famQok(nf,x)).slice(0,2);
+    if(famValid(nf)){all[i]=nf;ok++}else{all.splice(i,1);gone.push(old.base)}});
+  addFAMX(gone);saveFAM(all);if(st)st.innerHTML='';
+  toast((ok?ok+(ok===1?' família completada':' famílias completadas'):'Nenhuma família completada')+(gone.length?' · saíram por não ter variações: '+gone.join(', '):'')+'.');openFam()}
+function openFam(){const all=FAMV(),bad=famBroken();openSheet('Famílias de palavras');
   put('<p class="mute">No B2 você sabe a palavra; no C1 você troca a forma dela sem pensar. Aqui cada palavra vira verbo, substantivo, adjetivo e advérbio, e vira exercício de completar.</p>'+
+   (bad.length?'<div class="box flat"><b>'+plural(bad.length,'palavra fora do treino','palavras fora do treino')+'</b><p class="mute sm" style="margin:4px 0 0">'+esc(bad.map(f=>f.base).join(', '))+(bad.length===1?' tem':' têm')+' só uma forma, e o exercício precisa de pelo menos duas. A IA pode completar as formas que faltam; as palavras sem nenhuma variação saem da lista.</p><button class="btn small" data-a="famfix" style="margin-top:10px">Completar com IA</button></div>':'')+
    (all.length?'<div class="cors">'+all.slice().reverse().slice(0,40).map(f=>'<div class="co"><p><b>'+esc(f.base)+'</b></p><p class="mute">'+(f.forms||[]).map(x=>esc(x.w)+' <span class="sm">('+esc(x.p||'')+')</span>').join(' · ')+'</p></div>').join('')+'</div>':'<p class="empty">Nenhuma família ainda.</p>')+
    '<div id="famstat"></div>',
    '<button class="btn w soft" data-a="fammake">Criar com as minhas palavras</button>'+(all.length?'<button class="btn w" data-a="free" data-v="fam">Treinar</button>':''))}
+/* ---------- treino livre inteligente: o app escolhe, sem sorteio ---------- */
+const SM_N=10,SM_COOL=3;
+/* nota de cada item: o que vence logo, o que a aluna erra e o que ainda está em treino vêm primeiro; o que ficou firme e foi visto há pouco fica de fora */
+function smartScore(it,t,lastL){const st=S.items[it.key],rec=(S.sfree||{})[it.key];
+  const wrong=!!(st&&st.l>0&&st.r===0);
+  if(rec!=null&&t-rec<SM_COOL&&!wrong)return null;       /* visto há pouco: não repete sem motivo */
+  if(rec!=null&&rec===t)return null;                       /* nem o que acabou de ser feito hoje */
+  if(!st){if(it.kind==='err')return null;return 14+(it.l.id===lastL?8:0)}
+  if(it.kind==='err'&&st.r>=3)return null;                 /* erro já superado */
+  const u=st.d-t;                                           /* dias até vencer (negativo = atrasado) */
+  let sc=45-Math.max(-10,Math.min(u,40))+Math.min(st.l,5)*6+(st.i<21?8:0)+(wrong?18:0);
+  if(st.i>=60&&u>20)sc-=25;                                 /* muito firme e longe de vencer: não precisa agora */
+  if(it.kind==='err')sc+=10;
+  return sc>0?sc:null}
+function smartPick(n){const t=today(),last=lessons().slice(-1)[0],lastL=last?last.id:'';S.sfree=S.sfree||{};
+  const twin=it=>(it.l.id+':'+(it.d&&it.d.id));
+  const pool=[];items().forEach(it=>{if(it.kind==='write')return;const sc=smartScore(it,t,lastL);if(sc!=null)pool.push({it,sc})});
+  /* empate de nota: ordem fixa por dia (sem sorteio), pra não cair sempre no mesmo tipo */
+  const hh=k=>{let h=t;for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))%100003;return h};
+  pool.forEach(x=>x.h=hh(x.it.key));
+  pool.sort((a,b)=>b.sc-a.sc||a.h-b.h);
+  const cap=Math.ceil(n*.4),newCap=3,by={},seen=new Set(),pick=[];let nn=0;
+  const unseen=x=>!S.items[x.it.key];
+  for(const x of pool){if(pick.length>=n)break;
+    const k=x.it.kind;
+    if((by[k]||0)>=cap)continue;if(unseen(x)&&nn>=newCap)continue;
+    const tw=twin(x.it);if(seen.has(tw))continue;
+    by[k]=(by[k]||0)+1;seen.add(tw);if(unseen(x))nn++;pick.push(x)}
+  /* se os tetos deixaram vagas, completa (inclusive com itens novos, da aula mais recente primeiro), ainda respeitando o teto por tipo; só no fim solta o teto */
+  [true,false].forEach(useCap=>{if(pick.length>=n)return;
+    for(const x of pool){if(pick.length>=n)break;if(pick.includes(x))continue;if(seen.has(twin(x.it)))continue;
+      const k=x.it.kind;if(useCap&&(by[k]||0)>=cap)continue;
+      by[k]=(by[k]||0)+1;seen.add(twin(x.it));pick.push(x)}});
+  /* ordem da sessão: intercala os tipos, sem 3 do mesmo tipo seguidos, sempre começando pelo item de maior nota */
+  const groups={};pick.forEach(x=>{const k=x.it.kind;(groups[k]=groups[k]||[]).push(x)});
+  const out=[];let prev=[];
+  while(out.length<pick.length){const ks=Object.keys(groups).filter(k=>groups[k].length&&!(prev.length>=2&&prev[0]===k&&prev[1]===k)).sort((a,b)=>groups[b][0].sc-groups[a][0].sc);
+    const k=ks[0]||Object.keys(groups).find(k=>groups[k].length);out.push(groups[k].shift());prev=[k,prev[0]]}
+  return out.map(x=>x.it)}
+function smartStart(){const list=smartPick(SM_N);
+  if(!list.length){toast('Tudo em dia e firme por enquanto. Que tal ler um texto?');return}
+  startSession('smart',list)}
 /* ---------- teste frio: mede sem a ajuda da revisão ---------- */
 const COLD_N=20;
 function coldPool(){const t=today();
@@ -1638,7 +1713,9 @@ const dateToDay=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v||''));if(!
   return Math.floor(Date.UTC(+m[1],+m[2]-1,+m[3])/864e5)};
 /* ---------- telas ---------- */
 const TABS=['hoje','praticar','leitura','aulas','progresso','ajustes'];
-let tab='hoje',filter='all',search='';
+let tab='hoje',filter='all',search='',cardsAll=false;
+const CARD_N=8;
+function cardsNow(){return items().filter(i=>i.kind==='card'&&!i.rev&&(filter==='all'||i.l.id===filter)&&(!search||norm(i.d.en+' '+i.d.pt).includes(norm(search))))}
 function greet(){const h=new Date().getHours();return h<5?'Boa noite':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}
 const plural=(n,a,b)=>n+' '+(n===1?a:b);
 const ORDER=['card','chunk','listen','mp','ex','err'];
@@ -1705,16 +1782,16 @@ hoje(){seenLessons();ensureWeekTasks();const t=today(),qs={card:queue('card'),ch
   (!PL.all&&PL.left>0?'<p class="mute sm" style="margin:0">O resto ('+plural(PL.left,'atividade','atividades')+') fica pra quando você tiver mais tempo. As revisões vencidas continuam guardadas.</p>':'')+
   (()=>{const nk=ORDER.find(k=>PL.lim[k]>0);return nk?'<button class="btn w" data-a="pblock" data-v="'+nk+'">'+(did?'Continuar':'Começar')+'</button>':''})()+'</div>'+
   (()=>{const nk=ORDER.find(k=>PL.lim[k]>0);if(nk||PL.recap.length)return'';
-    const ex=[];
+    const ex=[['smart','Treino inteligente','O app escolhe o que vale a pena agora','t-ex',IC.play]];
     if(!spWeekDone())ex.push(['speak','Gravar a fala da semana','60 a 90 segundos sobre um tema','t-listen',IC.spk]);
     const pend=LL().filter(t=>!t.done).length;
     ex.push(['listenlong',pend?'Terminar a escuta pendente':'Ouvir um texto longo','Uma passada pro geral, outra pro detalhe','t-listen',IC.listen]);
-    if(FAM().length)ex.push(['free|fam','Treinar famílias de palavras','Trocar a forma sem pensar','t-card',IC.card]);
+    if(FAMV().length)ex.push(['free|fam','Treinar famílias de palavras','Trocar a forma sem pensar','t-card',IC.card]);
     if(noSent().length)ex.push(['errsent','Dar contexto aos erros sem frase','Pra eles voltarem ao treino','t-err',IC.err]);
     ex.push(['readlib','Ler um texto','Além da meta da semana','t-read',IC.read]);
     if(coldReady()&&!coldDone())ex.push(['cold','Fazer o teste frio do mês','Medida sem ajuda da revisão','t-recap',IC.recap]);
     return'<div class="sec"><div class="sechead"><h2>Terminou o plano de hoje</h2></div><p class="mute" style="margin-top:-6px">Se quiser seguir, estes não entram na conta do dia.</p><div class="blocks">'+
-      ex.slice(0,4).map(([a,t,sb,tile,ic])=>{const[act,val]=a.split('|');
+      ex.slice(0,5).map(([a,t,sb,tile,ic])=>{const[act,val]=a.split('|');
         return'<button class="blk" data-a="'+act+'"'+(val?' data-v="'+val+'"':'')+'><span class="tile '+tile+'">'+ic+'</span><span><span class="t">'+t+'</span><br><span class="s">'+sb+'</span></span>'+IC.chev+'</button>'}).join('')+'</div></div>'})()+
   (needBackup()?'<div class="box flat" style="margin-top:16px"><b>Backup da semana</b><p class="mute sm">Salve uma cópia do seu progresso. Leva 10 segundos.</p><button class="btn small" data-a="bkfile">Salvar backup</button></div>':'')+
   sunCard()+'<div class="sec"><div class="sechead"><h2>Esta semana</h2><span class="mute sm">'+(st?'Sequência de '+plural(st,'dia','dias'):'Comece sua sequência hoje')+'</span></div><div class="box"><div class="week">'+weekRow()+'</div></div></div>'+
@@ -1726,15 +1803,16 @@ praticar(){const qs={card:queue('card'),chunk:queue('chunk'),listen:queue('liste
   const tile=k=>'<button class="pc '+k+'" data-a="free" data-v="'+k+'"><span class="tile t-'+k+'">'+IC[k]+'</span><span><h3>'+KIND[k].n+'</h3><p>'+desc[k]+'</p><span class="badge">'+plural(tot(k),UN[k][0],UN[k][1])+'</span></span></button>';
   const grp=(t,sub,body)=>'<div class="sec"><div class="sechead"><h2>'+t+'</h2>'+(sub?'<span class="mute sm">'+sub+'</span>':'')+'</div>'+body+'</div>';
   const pend=ORDER.filter(k=>qs[k].length&&(k!=='err'||hasErr)),pn=pend.reduce((a,k)=>a+qs[k].length,0);
-  const cards=items().filter(i=>i.kind==='card'&&(filter==='all'||i.l.id===filter)&&(!search||norm(i.d.en+' '+i.d.pt).includes(norm(search))));
-  const ls=lessons(),f=FAM(),LLa=LL(),llp=LLa.filter(t=>!t.done).length,spd=spWeekDone(),spn=spState().recs.length;
+  const cards=cardsNow();
+  const ls=lessons(),f=FAMV(),LLa=LL(),llp=LLa.filter(t=>!t.done).length,spd=spWeekDone(),spn=spState().recs.length;
   return'<div class="wrap"><div class="pagehead"><h1>Praticar</h1><p class="mute">Em cima, o que a revisão marcou pra hoje. Embaixo, treino livre de qualquer coisa, a hora que você quiser.</p></div>'+
   '<button class="searchbtn" data-a="busca">'+IC.search+'<span>Buscar em tudo</span></button>'+
   (pend.length?'<div class="sec"><div class="sechead"><h2>Marcado pra hoje</h2><span class="mute sm">'+plural(pn,'item','itens')+'</span></div><div class="blocks">'+
     pend.map(k=>blockRow(k,qs[k].length,false)).join('')+'</div>'+
     '<p class="mute sm" style="margin:10px 0 0">Aqui aparece tudo que venceu. A tela Hoje corta esse mesmo conteúdo no tempo que você tem.</p></div>'
    :'<div class="sec"><div class="box flat"><b>Nada marcado pra hoje</b><p class="mute sm" style="margin:4px 0 0">A revisão está em dia. O treino livre abaixo não mexe nas datas do que já está firme.</p></div></div>')+
-  '<div class="sec" style="padding-bottom:0"><div class="sechead"><h2>Treino livre</h2></div><p class="mute sm" style="margin:-6px 0 0">Treine o quanto quiser. Se você errar aqui, o item volta mais cedo; se acertar, a data dele não muda.</p></div>'+
+  '<div class="sec" style="padding-bottom:0"><div class="sechead"><h2>Treino livre</h2></div><p class="mute sm" style="margin:-6px 0 12px">Treine o quanto quiser. Se você errar aqui, o item volta mais cedo; se acertar, a data dele não muda.</p>'+
+   '<button class="blk mission" data-a="smart"><span class="tile t-ex">'+IC.play+'</span><span><span class="t">Treino inteligente</span><br><span class="s">O app escolhe '+SM_N+' exercícios: o que você mais erra e o que vence logo</span></span>'+IC.chev+'</button></div>'+
   grp('Vocabulário','',   '<div class="pract">'+tile('card')+tile('chunk')+'</div>'+
     '<button class="blk mission" data-a="fam"><span class="tile t-card">'+IC.card+'</span><span><span class="t">'+(f.length?'Treinar famílias de palavras':'Montar as suas famílias')+'</span><br><span class="s">'+(f.length?plural(f.length,'família','famílias')+' · decide · decision · decisive':'decide · decision · decisive · decisively')+'</span></span>'+IC.chev+'</button>')+
   grp('Escuta','',       '<div class="pract">'+tile('listen')+tile('mp')+'</div>'+
@@ -1782,7 +1860,11 @@ ajustes(){const stp=(k,t,s)=>'<div class="set"><span><b>'+t+'</b><br><span class
   '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small soft" data-a="gsave">Salvar chave</button>'+(gkey()?'<button class="btn small soft" data-a="gtest">Testar</button>':'')+'</div></div></div>'+
   '<div class="sec"><h2>Backup</h2><div class="box"><p>'+(FB.user?'Seu progresso já vai pra nuvem sozinho. O arquivo é uma cópia extra de segurança.':'Salve uma cópia do seu progresso uma vez por semana. No iPhone, escolha "Salvar em Arquivos" › iCloud Drive.')+'</p><p class="mute sm">'+(S.lastBk?'Último backup: '+fmtDay(S.lastBk):'Você ainda não fez nenhum backup.')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-a="bkfile">Salvar backup</button><label class="btn small soft" style="cursor:pointer">Restaurar de arquivo<input type="file" id="bkin" accept=".json,application/json" style="display:none"></label></div><div style="display:flex;gap:14px;flex-wrap:wrap"><button class="lnk" data-a="copy" data-v="backup" style="padding:0;min-height:36px">Copiar como texto</button><button class="lnk" data-a="paste" data-v="restore" style="padding:0;min-height:36px">Colar backup em texto</button></div></div></div></div>'}
 };
-function cardList(cards){return cards.length?'<div class="list">'+cards.map(i=>{const s=status(i.key);return'<div class="row"><b>'+esc(i.d.en)+'</b><span class="pill '+s+'">'+({new:'novo',learn:'em treino',firm:'firme'}[s])+'</span><small>'+esc(i.d.pt)+'</small></div>'}).join('')+'</div>':'<div class="empty">Nenhum cartão encontrado.</div>'}
+function cardList(cards){if(!cards.length)return'<div class="empty">Nenhum cartão encontrado.</div>';
+  const all=cardsAll||!!search,list=cards.slice().reverse(),shown=all?list:list.slice(0,CARD_N);
+  return'<div class="list">'+shown.map(i=>{const s=status(i.key);return'<div class="row"><b>'+esc(i.d.en)+'</b><span class="pill '+s+'">'+({new:'novo',learn:'em treino',firm:'firme'}[s])+'</span><small>'+esc(i.d.pt)+'</small></div>'}).join('')+'</div>'+
+   (!search&&cards.length>CARD_N?'<button class="btn soft" data-a="cardsall" style="margin-top:10px">'+(cardsAll?'Mostrar menos':'Mostrar todos os '+cards.length)+'</button>':'')+
+   (!search&&!cardsAll&&cards.length>CARD_N?'<p class="mute sm" style="margin:8px 0 0">Mostrando os '+CARD_N+' mais recentes.</p>':'')}
 function render(){if(!TABS.includes(tab))tab='hoje';$('#view').innerHTML=V[tab]();const hm=$('#heat');if(hm)hm.scrollLeft=hm.scrollWidth;
   const dr=dueRecaps().length;document.querySelectorAll('nav.tabs a').forEach(a=>{a.dataset.tab===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(a.dataset.tab==='aulas')a.classList.toggle('dot',dr>0)})}
 function route(){const h=location.hash.slice(1);tab=TABS.includes(h)?h:'hoje';render();window.scrollTo(0,0)}
@@ -1819,6 +1901,7 @@ function finish(q){const it=Q[qi];
     a[1]++;if(q>0){a[0]++;COLD.ok++}
     tickTime();q===0?tally.bad++:tally.ok++;qi++;showItem();return}
   resetNew();
+  if(skind==='smart'){S.sfree=S.sfree||{};S.sfree[it.key]=today();const t0=today();for(const k in S.sfree)if(t0-S.sfree[k]>45)delete S.sfree[k]}
   if(!S.items[it.key])S.nt[KIND[it.kind].s]++;
   tickTime();track(it,q);grade(it.key,q);markXP(it);q===0?tally.bad++:tally.ok++;checkAch();
   if(q===0&&!again.has(it.key)){again.add(it.key);Q.push(it)}qi++;showItem()}
@@ -1839,6 +1922,9 @@ function showDone(){S.run=null;save();$('#count').textContent='';
      '<p class="mute">'+Math.round(ok/n*100)+'% sem ajuda da revisão. Esse é o número que vai pro relatório.</p>'+
      '<div class="nums">'+Object.entries(by).map(([k,v])=>'<div><b>'+Math.round(v[0]/v[1]*100)+'%</b><span>'+SKN[k]+'</span></div>').join('')+'</div></div>',
      '<button class="btn w" data-a="close">Fechar</button>');return}const wasET=etCtx;if(etCtx&&S.et){S.et.done=true;S.etd=(S.etd||0)+1;addXP(10);save();etCtx=false}const wasRecap=!!(skind==='recap'&&recapCtx),bonus=wasRecap?(recapCtx.official?15:5):0,rlid=wasRecap?recapCtx.lid:null;if(wasRecap)recapDone();
+  if(skind==='smart'){const tot=tally.ok+tally.bad,more=smartPick(SM_N).length;
+    put('<div class="done"><svg class="medal" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="var(--pc)" opacity=".14"/><circle cx="60" cy="60" r="40" fill="var(--pc)"/><path d="M42 61l12 12 24-26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>Treino livre: feito!</h1><p class="mute">'+tally.ok+' de '+plural(tot,'resposta','respostas')+' certas. O que você errou volta mais cedo na revisão.</p></div>',
+     (more?'<button class="btn w" data-a="smart">Mais '+Math.min(SM_N,more)+' exercícios</button><button class="btn w soft" data-a="close">Voltar ao início</button>':'<p class="mute sm" style="text-align:center">Não sobrou nada que valha a pena agora. Volte amanhã.</p><button class="btn w" data-a="close">Voltar ao início</button>'));return}
   const next=ORDER.filter(k=>k!==skind).find(k=>queue(k).length);if(wasRecap)recapCtx=null;
   put('<div class="done"><svg class="medal" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="var(--pc)" opacity=".14"/><circle cx="60" cy="60" r="40" fill="var(--pc)"/><path d="M42 61l12 12 24-26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><h1>'+(wasRecap?'Recap feito!':wasET?'Treino de '+esc(S.et.cat)+': feito!':KIND[skind].n+': feito!')+'</h1><p class="mute">'+(bonus?'+'+bonus+' XP de bônus. ':'')+(rlid?recapLine(recapInfo(rlid))+'. ':'')+(tally.bad?'O que você errou volta amanhã, e de novo até firmar.':'Tudo certo nessa rodada.')+'</p><div class="stats"><div><b>+'+((tally.xp||0)+bonus)+'</b><span>XP</span></div><div><b>'+tally.ok+'/'+(tally.ok+tally.bad)+'</b><span>acertos</span></div><div><b>'+minsToday()+'</b><span>min hoje</span></div></div></div>',
   (next?'<button class="btn w" data-a="block" data-v="'+next+'">Próximo: '+KIND[next].n+'</button><button class="btn w soft" data-a="close">Voltar ao início</button>':'<button class="btn w" data-a="close">Voltar ao início</button>'))}
@@ -1915,7 +2001,7 @@ function showEx(it){const d=it.d;sel=-1;let b='<div class="kicker">'+(EXL[d.type
   if(d.type==='choice')b+='<div class="prompt">'+withBlank(d.prompt)+'</div><div class="opts">'+(d.options||[]).map((o,i)=>'<button class="opt" data-a="opt" data-v="'+i+'" aria-pressed="false"><span class="k">'+'ABCD'[i]+'</span>'+esc(o)+'</button>').join('')+'</div>';
   else if(d.type==='fill')b+='<div class="prompt">'+withBlank(d.prompt)+'</div><label class="f">Só a parte que falta<input type="text" id="ans" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>';
   else if(d.type==='fam')b+='<div class="prompt" lang="en">'+esc(String(d.prompt).replace(/_{3,}/,'______'))+'</div>'+
-    '<p class="mute sm">Use a forma certa de <b>'+esc(d.base)+'</b>'+((d.forms||[]).length?' · '+d.forms.map(x=>esc(x.p||'')).filter(Boolean).join(', '):'')+'</p>'+
+    '<p class="mute sm">Use a forma certa de <b'+(d.bpt?' lang="pt-BR"':' lang="en"')+'>'+esc(d.bpt||d.base)+'</b>'+((d.forms||[]).length>1?' · '+[...new Set(d.forms.map(x=>esc(x.p||'')).filter(Boolean))].join(', '):'')+'</p>'+
     '<label class="f">A palavra que falta<input type="text" id="ans" lang="en" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="uma palavra"></label>';
   else if(d.type==='tr')b+='<div class="prompt" lang="pt-BR">'+esc(d.prompt)+'</div>'+(d.hint?'<div class="box flat"><p class="mute sm">'+esc(d.hint)+'</p></div>':'')+'<label class="f">Sua frase<textarea id="ans" rows="3" lang="en" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Your sentence in English"></textarea></label>';
   else b+='<div class="prompt">'+esc(d.prompt)+'</div>'+(d.hint?'<p class="mute sm">'+esc(d.hint)+'</p>':'')+'<label class="f">Reescreva a frase corrigida<textarea id="ans" rows="3" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Escreva a frase inteira, já corrigida"></textarea></label>';
@@ -2961,6 +3047,9 @@ topic:v=>{const[a,b]=v.split('|');openTopic(a,b)},
 dclose:()=>closeDrawer(),
 yg:v=>openYG(v),
 cwopen:()=>openCW(),
+famfix:b=>famFix(b),
+smart:()=>{closeSheet();smartStart()},
+cardsall:()=>{cardsAll=!cardsAll;const el=$('#cardlist');if(el)el.innerHTML=cardList(cardsNow())},
 cwadd:(v,b)=>{const r=(S.cw||[]).find(x=>x.id===v);if(!r)return;const w=cwWord(r);if(!w)return;if(myCard(w,r.pt,cwEx(r))&&b){const d=b.parentNode;if(d)d.outerHTML='<p class="mute sm" style="margin:8px 0 0">Adicionado aos cartões.</p>'}},
 cwaddedit:v=>{const r=(S.cw||[]).find(x=>x.id===v);if(r)openNewCard({en:cwWord(r),pt:r.pt,ex:cwEx(r)})},
 rblind:(v,b)=>{const t=$('.rtext');if(!t)return;const on=t.classList.toggle('blind'),lab=b.querySelector('span');if(lab)lab.textContent=on?'Mostrar o texto':'Ouvir sem ler';
@@ -3048,7 +3137,7 @@ document.addEventListener('change',async e=>{if(e.target.id==='bkin'){const f=e.
 document.addEventListener('input',e=>{const id=e.target.id;
   if(id==='heard')$('#lcheck').disabled=!e.target.value.trim();
   else if(id==='ans'){const c=$('#excheck');if(c)c.disabled=!e.target.value.trim()}
-  else if(id==='q'){search=e.target.value;const cards=items().filter(i=>i.kind==='card'&&(filter==='all'||i.l.id===filter)&&(!search||norm(i.d.en+' '+i.d.pt).includes(norm(search))));$('#cardlist').innerHTML=cardList(cards)}
+  else if(id==='q'){search=e.target.value;$('#cardlist').innerHTML=cardList(cardsNow())}
   else if(id==='gq'){clearTimeout(gqT);gqT=setTimeout(drawSearch,220)}
   else if(id==='chm'){const c=cls(),v=e.target.value;c.rec.forEach(r=>r.hm=v);save()}
   else if(id==='nlnotes'){clearTimeout(meT);meT=setTimeout(()=>{NL.tr=cleanTranscript($('#nlnotes').value||'');refreshMe()},500)}
