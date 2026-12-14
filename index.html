@@ -1000,10 +1000,10 @@ function reportPT(r,tc){const pc=o=>o.tot?o.pct+'% de acerto em '+o.tot+(o.tot==
     L.push('- Divisão do tempo por habilidade: '+ks.map(k=>nm[k]+' '+Math.round(tb.o[k]/tb.tot*100)+'%').join(' · '));
     const low=ks.slice(0,4).sort((a,b)=>tb.o[a]-tb.o[b])[0],share=Math.round(tb.o[low]/tb.tot*100);
     if(share<10)L.push('- Habilidade com menos tempo: '+nm[low].toLowerCase()+' ('+share+'%).');
-    L.push('  (A fala acontece fora do app, então conta um tempo fixo estimado por fala.)')}
+    L.push('  (Falas e conversas ao vivo contam um tempo fixo estimado.)')}
   /* 2 fala */
   if(sp.reg||sp.live||sp.cw.n){H('FALA');
-    if(sp.reg)L.push('- Falas semanais: '+sp.reg+' (a aluna grava, fora do app, a resposta a uma situação do dia a dia e uma IA analisa o áudio)');
+    if(sp.reg)L.push('- Falas semanais: '+sp.reg+' (a aluna grava a resposta a uma situação do dia a dia e uma IA analisa)');
     if(sp.live)L.push('- Conversas ao vivo: '+sp.live+' (conversa em voz alta com uma IA, de cerca de 5 minutos, seguida de feedback)');
     if(sp.lvTrend)L.push('- Nível das falas (estimado pela IA): '+sp.lvTrend);
     if(sp.pron.length)L.push('- Pronúncia a trabalhar (palavras que a IA apontou como mal pronunciadas): '+sp.pron.join(', ')+'.');
