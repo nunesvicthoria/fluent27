@@ -914,7 +914,7 @@ function viewProgresso(){const cur=monthKey(today()),lv=levels(cur),si=streakInf
      ((S.errs||[]).length?'<button class="btn soft" data-a="errlist">Abrir o caderno de erros ('+S.errs.length+')</button>':'')+'</div>'}
   else if(pTab==='balanco'){c=viewBalanco()}
   else{const months=Object.keys(Object.assign({},S.mp,S.ec,Object.keys(S.days||{}).reduce((o,d)=>(o[monthKey(+d)]=1,o),{}))).sort().reverse();
-    c='<p class="mute">Um resumo por mês do que você estudou, com um relatório em inglês pronto pra mandar pra sua professora.</p>'+
+    c='<p class="mute">Um resumo por mês do que você estudou, com um relatório em português pronto pra mandar pra sua professora.</p>'+
      (months.length?'<div class="list">'+months.map(m=>'<button class="topic" data-a="retro" data-v="'+m+'"><b>'+esc(monthName(m).replace(/^./,x=>x.toUpperCase()))+'</b>'+IC.chev+'<small>'+(m===cur?'Mês em andamento':'Mês fechado')+'</small></button>').join('')+'</div>':'<p class="empty">O primeiro relatório aparece depois do seu primeiro dia de estudo.</p>')}
   return head+c+'</div>'}
 function monthDays(m){const[y,mm]=m.split('-').map(Number),a=Math.floor(Date.UTC(y,mm-1,1)/864e5),b=Math.floor(Date.UTC(mm===12?y+1:y,mm===12?0:mm,1)/864e5);const out=[];for(let d=a;d<b;d++)out.push(d);return out}
@@ -954,78 +954,99 @@ function techData(m){const set=new Set(monthDays(m));
 function lvlTrend(set){const l=(S.wl||[]).filter(x=>set.has(x.d)).map(x=>x.l).filter(Boolean);
   if(!l.length)return'';const first=l[0],last=l[l.length-1];
   return first===last?first:first+' → '+last}
+/* dados da fala, da conversa ao vivo e do "explicar sem a palavra" no mês */
+function spkData(m){const set=new Set(monthDays(m)),cur=m===monthKey(today());
+  const recs=spState().recs.filter(x=>set.has(x.d)),live=recs.filter(x=>x.how==='live'),reg=recs.filter(x=>x.how!=='live');
+  const top=(arr,n)=>{const c={};arr.forEach(w=>{const k=String(w).trim();if(!k)return;const q=k.toLowerCase();c[q]=c[q]||{w:k,n:0};c[q].n++});return Object.values(c).sort((a,b)=>b.n-a.n).slice(0,n).map(x=>x.w)};
+  const pron=[],trav=[];
+  recs.forEach(x=>{const sec=psec(x.raw);
+    plist(sec['PRONUNCIA']||[]).forEach(l=>{const w=String(l).split('|')[0].trim();if(w&&!/^(nada|sem áudio|sem audio)\b/i.test(w))pron.push(w)});
+    plist(sec['ONDE TRAVOU']||[]).forEach(l=>{if(!l||/^nada\b/i.test(l.trim()))return;const w=(splitItem(l).w||l).trim();if(w)trav.push(w)})});
+  const lv=recs.map(x=>x.lv).filter(Boolean);
+  const eb={};(S.errs||[]).filter(e=>/^fala:/.test(e.src||'')&&set.has(e.d)).forEach(e=>{const c=e.c||'Outros';eb[c]=(eb[c]||0)+1});
+  const mp=[];recs.forEach(x=>(x.mp||[]).forEach(p=>{if(mp.indexOf(p)<0)mp.push(p)}));
+  const cw=(S.cw||[]).filter(x=>set.has(x.d)),cv=k=>cw.filter(x=>x.v===k).length;
+  const hard=cw.filter(x=>x.v!=='SIM').map(x=>x.pt+' → '+cwWord(x)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,5);
+  const fw=cur&&S.fw&&S.fw.w===weekOf(today())?S.fw:null,fl=cur&&S.fwlast?S.fwlast:null;
+  return{reg:reg.length,live:live.length,lvTrend:lv.length?(lv[0]===lv[lv.length-1]?lv[0]:lv[0]+' → '+lv[lv.length-1]):'',
+    pron:top(pron,5),trav:top(trav,4),byCat:Object.entries(eb).sort((a,b)=>b[1]-a[1]).slice(0,4),mp:mp.slice(0,4),mpN:mp.length,
+    cw:{n:cw.length,ok:cv('SIM'),part:cv('QUASE'),no:cv('NAO'),hard},fw,fl}}
+function timeBySkill(m){const set=monthDays(m),o={falar:0,ouvir:0,ler:0,escrever:0,estudo:0};
+  set.forEach(d=>{const x=(S.sk||{})[d];if(x)for(const c in o)o[c]+=x[c]||0});
+  const tot=Object.values(o).reduce((a,b)=>a+b,0);return{o,tot}}
 function reportPT(r,tc){const pc=o=>o.tot?o.pct+'% de acerto em '+o.tot+(o.tot===1?' atividade':' atividades'):'sem dados';
+  const sp=spkData(r.m),tb=timeBySkill(r.m),{es,sup}=errSup();
   const rank=[['Gramática',tc.gram],['Vocabulário',tc.voc],['Compreensão oral',tc.ear],['Leitura',tc.read]].filter(([,o])=>o.tot>=5).sort((a,b)=>a[1].pct-b[1].pct);
-  const set=new Set(monthDays(r.m)),trend=lvlTrend(set);
-  const L=[];
+  const set=new Set(monthDays(r.m)),trend=lvlTrend(set),cd=coldDone(r.m),ll=(S.ll||{})[r.m];
+  const rec=tc.wlist.filter(w=>w.texts>=2),once=tc.wlist.filter(w=>w.texts<2);
+  const gap=tc.prod.tot>=5&&tc.rec.tot>=5?tc.rec.pct-tc.prod.pct:null;
+  const L=[];let n=0;const H=t=>{if(L.length&&L[L.length-1]!=='')L.push('');L.push((++n)+'. '+t)};
   L.push('RELATÓRIO DE ESTUDO · '+monthName(r.m).toUpperCase());
   L.push('Aluna: Vic · Estudo por conta própria entre as aulas, por app');
-  L.push('');
-  L.push('1. DEDICAÇÃO');
+  /* prioridades */
+  const pri=[];
+  if(rank.length>1)pri.push('Reforçar '+rank[0][0].toLowerCase()+' ('+rank[0][1].pct+'% de acerto, a frente mais fraca).');
+  if(gap!=null&&gap>=10)pri.push('Produção ativa: entendo bem mais do que consigo produzir ('+gap+' pontos de diferença).');
+  if(r.errs.length)pri.push('Erro mais frequente: '+r.errs[0][0]+' ('+r.errs[0][1]+(r.errs[0][1]===1?' ocorrência':' ocorrências')+').');
+  if(rec.length)pri.push('Trava ao escrever: '+rec[0].c+' (apareceu em '+rec[0].texts+' produções diferentes).');
+  if(sp.pron.length)pri.push('Pronúncia a trabalhar: '+sp.pron.slice(0,3).join(', ')+'.');
+  if(sp.cw.hard.length)pri.push('Vocabulário que me faltou ao falar: '+sp.cw.hard.slice(0,3).join('; ')+'.');
+  L.push('');L.push('PRIORIDADES PARA A AULA (levantadas pelo app)');
+  if(pri.length)pri.slice(0,5).forEach(x=>L.push('- '+x));else L.push('- Ainda não há dados suficientes para apontar prioridades.');
+  /* 1 dedicação */
+  H('DEDICAÇÃO E EQUILÍBRIO');
   L.push('- Dias estudados: '+r.studied+' de '+r.days);
   L.push('- Tempo total: cerca de '+fmtMin(r.secs));
   L.push('- Atividades feitas: '+r.n+(r.acc!=null?' ('+r.acc+'% de acerto no geral)':''));
-  L.push('- Textos escritos e corrigidos: '+r.texts+' · Textos lidos: '+r.reads);
-  L.push('');
-  L.push('2. ONDE ESTOU MAIS FRACA');
-  if(rank.length){rank.forEach(([n,o],i)=>L.push('- '+n+': '+pc(o)+(i===0&&rank.length>1?'   (ponto mais fraco)':'')));
-    if(rank.length>1&&rank[0][1].pct!=null&&rank[rank.length-1][1].pct-rank[0][1].pct>=15)
-      L.push('- A diferença entre a frente mais fraca e a mais forte é de '+(rank[rank.length-1][1].pct-rank[0][1].pct)+' pontos.')}
-  else L.push('- Ainda não há atividades suficientes para comparar as frentes.');
-  L.push('');
-  L.push('3. RECONHECER x PRODUZIR');
-  if(tc.prod.tot>=5&&tc.rec.tot>=5){
-    L.push('- Reconhecer (do inglês para o português): '+pc(tc.rec));
-    L.push('- Produzir (do português para o inglês): '+pc(tc.prod));
-    const g=tc.rec.pct-tc.prod.pct;
-    L.push(g>=10?'- Entendo bem mais do que consigo produzir: a diferença é de '+g+' pontos.':g<=-10?'- Produzo melhor do que reconheço, o que é incomum: vale checar.':'- Os dois lados estão equilibrados.')}
-  else L.push('- Dados insuficientes neste mês (preciso praticar mais nos dois sentidos).');
-  L.push('');
-  L.push('4. NATUREZA DOS MEUS ERROS');
-  if(r.errs.length){L.push('Erros registrados nas correções dos meus textos, por tipo:');
-    r.errs.forEach(([c,n])=>L.push('- '+c+': '+n+(n===1?' ocorrência':' ocorrências')))}
-  else L.push('- Sem erros suficientes registrados neste mês.');
-  if(tc.newErrs)L.push('- Total de erros novos no mês: '+tc.newErrs+'.');
-  L.push('');
-  L.push('5. ESTRUTURAS QUE AINDA ESCAPAM');
-  if(tc.hardT.length)tc.hardT.forEach(t=>L.push('- '+t.h+': '+t.lap+(t.lap===1?' erro':' erros')+' em '+t.n+' exercícios já revisados'));
-  else L.push('- Nenhuma estrutura se destacou como problema recorrente.');
-  L.push('');
-  L.push('6. ESTRUTURAS JÁ FIRMES');
-  const hardN=tc.hardT.map(t=>norm(t.h)),easyT=tc.easyT.filter(t=>!hardN.some(h=>h.includes(norm(t.h))||norm(t.h).includes(h)));
-  if(easyT.length)easyT.forEach(t=>L.push('- '+t.h+': '+t.n+' exercícios sem erro'));
-  else L.push('- Ainda não há estruturas firmes o bastante para listar.');
-  L.push('');
-  L.push('7. PRODUÇÃO DE TEXTO');
-  L.push('- Textos corrigidos no mês: '+r.texts+(r.texts&&trend?' · nível dos textos: '+trend:''));
-  const rec=tc.wlist.filter(w=>w.texts>=2),once=tc.wlist.filter(w=>w.texts<2);
-  if(rec.length){L.push('- Tipos de erro que se repetiram em mais de um texto (é aqui que eu travo ao escrever):');
-    rec.forEach(w=>L.push('  · '+w.c+': '+w.n+(w.n===1?' ocorrência':' ocorrências')+' em '+w.texts+' textos diferentes'))}
-  else if(tc.wlist.length)L.push('- Nenhum tipo de erro se repetiu entre textos diferentes neste mês.');
-  else L.push('- Ainda não há textos corrigidos suficientes para achar um padrão.');
-  if(once.length)L.push('- Apareceram uma vez só: '+once.slice(0,6).map(w=>w.c).join(', ')+'.');
   L.push('- Palavras e chunks novos estudados: '+r.newItems);
-  L.push('');
-  const cd=coldDone(r.m);
-  if(cd){L.push('8. TESTE FRIO DO MÊS');
-    L.push('- Medida sem ajuda da revisão espaçada, em itens que eu não via há semanas: '+cd.ok+' de '+cd.n+' ('+coldPct(cd)+'%)');
-    Object.entries(cd.by||{}).forEach(([k,v])=>L.push('  · '+SKN[k]+': '+Math.round(v[0]/v[1]*100)+'% em '+v[1]+' itens'));
-    L.push('');}
-  L.push((cd?'9':'8')+'. COMPREENSÃO ORAL (DITADO)');
-  if(tc.ls&&tc.ls.n){const o=tc.ls,pct=Math.round(o.first/o.n*100),one=Math.round(o.one/o.n*100),avg=(o.plays/o.n).toFixed(1);
-    L.push('- Frases de ditado feitas: '+o.n);
-    L.push('- Escrevi a frase inteira certa na primeira tentativa: '+o.first+' de '+o.n+' ('+pct+'%)');
-    L.push('- Acertei ouvindo uma vez só: '+o.one+' de '+o.n+' ('+one+'%)');
-    L.push('- Média de audições por frase: '+avg);
-    L.push('- Pedi dica em '+o.hint+(o.hint===1?' frase':' frases'));
-    L.push('- Obs.: eu tento acertar ouvindo uma vez só, então o número de erros na primeira tentativa é alto de propósito.')}
-  else L.push('- Ainda não há ditados suficientes neste mês.');
-  const ll=(S.ll||{})[r.m];
-  if(ll&&ll.n){L.push('');L.push((cd?'10':'9')+'. ESCUTA DE TEXTO LONGO');
-    L.push('- Textos ouvidos: '+ll.n);
-    L.push('- Ideia geral, ouvindo uma vez só: '+ll.g+' de '+ll.gt+' ('+Math.round(ll.g/ll.gt*100)+'%)');
-    L.push('- Detalhe, podendo repetir: '+ll.d+' de '+ll.dt+' ('+Math.round(ll.d/ll.dt*100)+'%)');
-    L.push('- Média de audições por texto: '+(ll.plays/ll.n).toFixed(1))}
+  if(tb.tot>=20*60){const nm={falar:'Falar',ouvir:'Ouvir',ler:'Ler',escrever:'Escrever',estudo:'Vocabulário e gramática'},ks=Object.keys(nm);
+    L.push('- Tempo por habilidade: '+ks.map(k=>nm[k]+' '+Math.round(tb.o[k]/tb.tot*100)+'%').join(' · '));
+    const low=ks.slice(0,4).sort((a,b)=>tb.o[a]-tb.o[b])[0],share=Math.round(tb.o[low]/tb.tot*100);
+    if(share<10)L.push('- Habilidade com menos tempo: '+nm[low].toLowerCase()+' ('+share+'%).')}
+  /* 2 fala */
+  if(sp.reg||sp.live||sp.cw.n){H('FALA');
+    if(sp.reg||sp.live)L.push('- Falas da semana: '+sp.reg+' · Conversas ao vivo: '+sp.live+(sp.lvTrend?' · Nível estimado nas falas: '+sp.lvTrend:''));
+    if(sp.trav.length)L.push('- Onde travei: '+sp.trav.join('; ')+'.');
+    if(sp.pron.length)L.push('- Pronúncia a trabalhar: '+sp.pron.join(', ')+'.');
+    if(sp.byCat.length)L.push('- Erros nas falas, por tipo: '+sp.byCat.map(([c,k])=>c+' ('+k+')').join(', ')+'.');
+    if(sp.mpN)L.push('- Pares mínimos criados a partir da minha fala: '+sp.mpN+' ('+sp.mp.join(', ')+').');
+    if(sp.cw.n){L.push('- Explicar sem a palavra: '+sp.cw.n+(sp.cw.n===1?' exercício':' exercícios')+' ('+sp.cw.ok+' deu pra entender, '+sp.cw.part+' quase, '+sp.cw.no+' não deu).');
+      if(sp.cw.hard.length)L.push('  · Palavras que me faltaram: '+sp.cw.hard.join('; '))}
+    if(sp.fw)L.push('- Foco desta semana: '+sp.fw.cat+'.');
+    if(sp.fl&&sp.fl.base!=null)L.push('- Foco da semana anterior ('+sp.fl.cat+'): '+sp.fl.base+' → '+sp.fl.now+(sp.fl.now===1?' erro':' erros')+' registrados.')}
+  /* 3 escrita e leitura */
+  H('ESCRITA E LEITURA');
+  L.push('- Textos escritos e corrigidos: '+r.texts+(r.texts&&trend?' · nível dos textos: '+trend:'')+' · Textos lidos: '+r.reads);
+  if(rec.length){L.push('- Tipos de erro que se repetiram em mais de uma produção, texto ou fala (é aqui que eu travo):');
+    rec.forEach(w=>L.push('  · '+w.c+': '+w.n+(w.n===1?' ocorrência':' ocorrências')+' em '+w.texts+' produções diferentes'))}
+  else if(tc.wlist.length)L.push('- Nenhum tipo de erro se repetiu entre produções diferentes neste mês.');
+  if(once.length)L.push('- Apareceram uma vez só: '+once.slice(0,6).map(w=>w.c).join(', ')+'.');
+  /* 4 ouvir */
+  if((tc.ls&&tc.ls.n)||(ll&&ll.n)){H('COMPREENSÃO ORAL');
+    if(tc.ls&&tc.ls.n){const o=tc.ls;
+      L.push('- Ditado: '+o.n+' frases · frase inteira certa na primeira tentativa: '+o.first+' de '+o.n+' ('+Math.round(o.first/o.n*100)+'%) · acertei ouvindo uma vez só: '+o.one+' de '+o.n+' ('+Math.round(o.one/o.n*100)+'%)');
+      L.push('- Média de audições por frase: '+(o.plays/o.n).toFixed(1)+' · Pedi dica em '+o.hint+(o.hint===1?' frase':' frases')+'. (Tento acertar ouvindo uma vez só, então errar na primeira tentativa é esperado.)')}
+    if(ll&&ll.n){L.push('- Escuta de texto longo: '+ll.n+' textos · ideia geral ouvindo uma vez só: '+ll.g+' de '+ll.gt+' ('+Math.round(ll.g/ll.gt*100)+'%) · detalhe, podendo repetir: '+ll.d+' de '+ll.dt+' ('+Math.round(ll.d/ll.dt*100)+'%)')}}
+  /* 5 vocabulário e gramática */
+  H('VOCABULÁRIO E GRAMÁTICA');
+  if(rank.length){L.push('- Acerto por frente: '+rank.slice().reverse().map(([nm,o])=>nm+' '+o.pct+'%').join(' · ')+'  (mais fraca: '+rank[0][0].toLowerCase()+')')}
+  else L.push('- Ainda não há atividades suficientes para comparar as frentes.');
+  if(tc.prod.tot>=5&&tc.rec.tot>=5){
+    L.push('- Reconhecer (inglês → português): '+pc(tc.rec)+' · Produzir (português → inglês): '+pc(tc.prod));
+    L.push(gap>=10?'- Entendo bem mais do que consigo produzir: a diferença é de '+gap+' pontos.':gap<=-10?'- Produzo melhor do que reconheço, o que é incomum: vale checar.':'- Os dois lados estão equilibrados.')}
+  if(tc.hardT.length){L.push('- Estruturas que ainda escapam:');tc.hardT.forEach(t=>L.push('  · '+t.h+': '+t.lap+(t.lap===1?' erro':' erros')+' em '+t.n+' exercícios já revisados'))}
+  const hardN=tc.hardT.map(t=>norm(t.h)),easyT=tc.easyT.filter(t=>!hardN.some(h=>h.includes(norm(t.h))||norm(t.h).includes(h)));
+  if(easyT.length){L.push('- Estruturas já firmes:');easyT.forEach(t=>L.push('  · '+t.h+': '+t.n+' exercícios sem erro'))}
+  if(cd){L.push('- Teste frio (sem ajuda da revisão, itens que eu não via há semanas): '+cd.ok+' de '+cd.n+' ('+coldPct(cd)+'%)');
+    Object.entries(cd.by||{}).forEach(([k,v])=>L.push('  · '+SKN[k]+': '+Math.round(v[0]/v[1]*100)+'% em '+v[1]+' itens'))}
+  /* 6 erros */
+  H('NATUREZA DOS MEUS ERROS');
+  if(r.errs.length){L.push('- Erros registrados nas correções, por tipo:');r.errs.forEach(([c,k])=>L.push('  · '+c+': '+k+(k===1?' ocorrência':' ocorrências')))}
+  else L.push('- Sem erros suficientes registrados neste mês.');
+  if(tc.newErrs)L.push('- Erros novos no caderno neste mês: '+tc.newErrs+'.');
+  if(es.length){const sc={};sup.forEach(e=>{const c=e.c||'Outros';sc[c]=(sc[c]||0)+1});
+    const top=Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([c,k])=>c+' ('+k+')');
+    L.push('- Erros superados (3 acertos seguidos no treino): '+sup.length+' de '+es.length+' no caderno'+(top.length?' · mais superados: '+top.join(', '):'')+'.')}
   return L.join('\n')}
 function openRetro(m){const r=retroData(m);openSheet('Retrospectiva');
   const delta=k=>{const a=r.lv[k],b=r.pl[k];if(a==null)return'';if(b==null)return'<small>novo</small>';const d=a-b;return d>.15?'<small class="up">subiu</small>':d<-.15?'<small class="down">caiu</small>':'<small>estável</small>'};
@@ -1034,7 +1055,7 @@ function openRetro(m){const r=retroData(m);openSheet('Retrospectiva');
    '<h3>Nível no fim do mês</h3><div class="box">'+['voc','gram','ear','read','write'].map(k=>'<div class="set" style="min-height:40px"><span>'+SKN[k]+'</span><span><b>'+lvName(r.lv[k])+'</b> '+delta(k)+'</span></div>').join('')+'</div>'+
    (r.errs.length?'<h3>Erros mais frequentes</h3><ul>'+r.errs.map(([c,n])=>'<li>'+esc(c)+' · '+n+'x</li>').join('')+'</ul>':'')+
 
-   '<h3>Para a professora</h3><p class="mute sm">Um relatório técnico em português, com o que ajuda a professora a planejar. Complete a última linha antes de mandar.</p><textarea id="rep" style="min-height:420px;font-size:15px">'+esc(reportPT(r,techData(m)))+'</textarea></div>',
+   '<h3>Para a professora</h3><p class="mute sm">Um relatório objetivo, com o que ajuda a professora a planejar a aula. Revise antes de mandar.</p><textarea id="rep" style="min-height:420px;font-size:15px">'+esc(reportPT(r,techData(m)))+'</textarea></div>',
    '<div class="grades" style="grid-template-columns:1fr 1fr"><button class="btn soft small" data-a="repcopy">Copiar</button><button class="btn small" data-a="repshare">Compartilhar</button></div>')}
 function noSent(){return(S.errs||[]).filter(e=>!errReady(e)&&!e.sN)}
 async function fillSentences(btn){const miss=noSent().slice(0,12);if(!miss.length){toast('Todos os erros já têm frase de exemplo.');return}
@@ -2929,7 +2950,7 @@ sptype:()=>openSpeakType(),
 sppend:()=>{const pd=spState().pend;if(pd)spManual(pd)},
 spdrop:()=>{const o=spState();o.pend=null;save();openSpeak()},
 repcopy:async()=>{try{await navigator.clipboard.writeText($('#rep').value);toast('Relatório copiado.')}catch(e){$('#rep').select();toast('Selecione e copie o texto.')}},
-repshare:async()=>{const tx=$('#rep').value;if(navigator.share){try{await navigator.share({title:'Fluent 27 · monthly report',text:tx});return}catch(e){if(e&&e.name==='AbortError')return}}try{await navigator.clipboard.writeText(tx);toast('Copiado. Cole no WhatsApp ou e-mail.')}catch(e){toast('Selecione e copie o texto.')}},
+repshare:async()=>{const tx=$('#rep').value;if(navigator.share){try{await navigator.share({title:'Fluent 27 · relatório de estudo',text:tx});return}catch(e){if(e&&e.name==='AbortError')return}}try{await navigator.clipboard.writeText(tx);toast('Copiado. Cole no WhatsApp ou e-mail.')}catch(e){toast('Selecione e copie o texto.')}},
 free:v=>{closeSheet();
   if(v==='fam'){const l=shuffle(items().filter(i=>i.d&&i.d.type==='fam'));startSession('ex',l.slice(0,10));return}
   startSession(v,shuffle(items().filter(i=>i.kind===v)).slice(0,v==='card'?15:8))},
