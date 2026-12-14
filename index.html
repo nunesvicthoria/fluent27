@@ -958,18 +958,15 @@ function lvlTrend(set){const l=(S.wl||[]).filter(x=>set.has(x.d)).map(x=>x.l).fi
 function spkData(m){const set=new Set(monthDays(m)),cur=m===monthKey(today());
   const recs=spState().recs.filter(x=>set.has(x.d)),live=recs.filter(x=>x.how==='live'),reg=recs.filter(x=>x.how!=='live');
   const top=(arr,n)=>{const c={};arr.forEach(w=>{const k=String(w).trim();if(!k)return;const q=k.toLowerCase();c[q]=c[q]||{w:k,n:0};c[q].n++});return Object.values(c).sort((a,b)=>b.n-a.n).slice(0,n).map(x=>x.w)};
-  const pron=[],trav=[];
-  recs.forEach(x=>{const sec=psec(x.raw);
-    plist(sec['PRONUNCIA']||[]).forEach(l=>{const w=String(l).split('|')[0].trim();if(w&&!/^(nada|sem áudio|sem audio)\b/i.test(w))pron.push(w)});
-    plist(sec['ONDE TRAVOU']||[]).forEach(l=>{if(!l||/^nada\b/i.test(l.trim()))return;const w=(splitItem(l).w||l).trim();if(w)trav.push(w)})});
+  const pron=[];
+  recs.forEach(x=>{plist(psec(x.raw)['PRONUNCIA']||[]).forEach(l=>{const w=String(l).split('|')[0].trim();if(w&&!/^(nada|sem áudio|sem audio)\b/i.test(w))pron.push(w)})});
   const lv=recs.map(x=>x.lv).filter(Boolean);
   const eb={};(S.errs||[]).filter(e=>/^fala:/.test(e.src||'')&&set.has(e.d)).forEach(e=>{const c=e.c||'Outros';eb[c]=(eb[c]||0)+1});
-  const mp=[];recs.forEach(x=>(x.mp||[]).forEach(p=>{if(mp.indexOf(p)<0)mp.push(p)}));
   const cw=(S.cw||[]).filter(x=>set.has(x.d)),cv=k=>cw.filter(x=>x.v===k).length;
   const hard=cw.filter(x=>x.v!=='SIM').map(x=>x.pt+' → '+cwWord(x)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,5);
   const fw=cur&&S.fw&&S.fw.w===weekOf(today())?S.fw:null,fl=cur&&S.fwlast?S.fwlast:null;
   return{reg:reg.length,live:live.length,lvTrend:lv.length?(lv[0]===lv[lv.length-1]?lv[0]:lv[0]+' → '+lv[lv.length-1]):'',
-    pron:top(pron,5),trav:top(trav,4),byCat:Object.entries(eb).sort((a,b)=>b[1]-a[1]).slice(0,4),mp:mp.slice(0,4),mpN:mp.length,
+    pron:top(pron,5),byCat:Object.entries(eb).sort((a,b)=>b[1]-a[1]).slice(0,4),
     cw:{n:cw.length,ok:cv('SIM'),part:cv('QUASE'),no:cv('NAO'),hard},fw,fl}}
 function timeBySkill(m){const set=monthDays(m),o={falar:0,ouvir:0,ler:0,escrever:0,estudo:0};
   set.forEach(d=>{const x=(S.sk||{})[d];if(x)for(const c in o)o[c]+=x[c]||0});
@@ -982,71 +979,73 @@ function reportPT(r,tc){const pc=o=>o.tot?o.pct+'% de acerto em '+o.tot+(o.tot==
   const gap=tc.prod.tot>=5&&tc.rec.tot>=5?tc.rec.pct-tc.prod.pct:null;
   const L=[];let n=0;const H=t=>{if(L.length&&L[L.length-1]!=='')L.push('');L.push((++n)+'. '+t)};
   L.push('RELATÓRIO DE ESTUDO · '+monthName(r.m).toUpperCase());
-  L.push('Aluna: Vic · Estudo por conta própria entre as aulas, por app');
+  L.push('Aluna: Vic · Estudo por conta própria entre as aulas, em um app pessoal');
+  L.push('');
+  L.push('Sobre os dados: o app reúne cartões de vocabulário, exercícios de gramática, ditado, leitura, escrita e fala, e repete os itens em intervalos crescentes (revisão espaçada). Os números vêm do registro automático do app. Os níveis (A2, B1, B2…) e as análises de fala e de texto são estimados por IA e não substituem a avaliação da professora.');
   /* prioridades */
   const pri=[];
-  if(rank.length>1)pri.push('Reforçar '+rank[0][0].toLowerCase()+' ('+rank[0][1].pct+'% de acerto, a frente mais fraca).');
-  if(gap!=null&&gap>=10)pri.push('Produção ativa: entendo bem mais do que consigo produzir ('+gap+' pontos de diferença).');
+  if(rank.length>1)pri.push('Reforçar '+rank[0][0].toLowerCase()+' ('+rank[0][1].pct+'% de acerto, a área mais fraca).');
+  if(gap!=null&&gap>=10)pri.push('Produção ativa: a aluna entende bem mais do que consegue produzir ('+gap+' pontos de diferença entre reconhecer e produzir).');
   if(r.errs.length)pri.push('Erro mais frequente: '+r.errs[0][0]+' ('+r.errs[0][1]+(r.errs[0][1]===1?' ocorrência':' ocorrências')+').');
-  if(rec.length)pri.push('Trava ao escrever: '+rec[0].c+' (apareceu em '+rec[0].texts+' produções diferentes).');
-  if(sp.pron.length)pri.push('Pronúncia a trabalhar: '+sp.pron.slice(0,3).join(', ')+'.');
-  if(sp.cw.hard.length)pri.push('Vocabulário que me faltou ao falar: '+sp.cw.hard.slice(0,3).join('; ')+'.');
+  if(rec.length)pri.push('Onde mais trava ao escrever ou falar: '+rec[0].c+' (apareceu em '+rec[0].texts+' produções diferentes).');
   L.push('');L.push('PRIORIDADES PARA A AULA (levantadas pelo app)');
-  if(pri.length)pri.slice(0,5).forEach(x=>L.push('- '+x));else L.push('- Ainda não há dados suficientes para apontar prioridades.');
+  if(pri.length)pri.forEach(x=>L.push('- '+x));else L.push('- Ainda não há dados suficientes para apontar prioridades.');
   /* 1 dedicação */
   H('DEDICAÇÃO E EQUILÍBRIO');
   L.push('- Dias estudados: '+r.studied+' de '+r.days);
   L.push('- Tempo total: cerca de '+fmtMin(r.secs));
-  L.push('- Atividades feitas: '+r.n+(r.acc!=null?' ('+r.acc+'% de acerto no geral)':''));
-  L.push('- Palavras e chunks novos estudados: '+r.newItems);
+  L.push('- Atividades feitas (exercícios, cartões e revisões): '+r.n+(r.acc!=null?' ('+r.acc+'% de acerto no geral)':''));
+  L.push('- Palavras e chunks (expressões prontas) novos estudados: '+r.newItems);
   if(tb.tot>=20*60){const nm={falar:'Falar',ouvir:'Ouvir',ler:'Ler',escrever:'Escrever',estudo:'Vocabulário e gramática'},ks=Object.keys(nm);
-    L.push('- Tempo por habilidade: '+ks.map(k=>nm[k]+' '+Math.round(tb.o[k]/tb.tot*100)+'%').join(' · '));
+    L.push('- Divisão do tempo por habilidade: '+ks.map(k=>nm[k]+' '+Math.round(tb.o[k]/tb.tot*100)+'%').join(' · '));
     const low=ks.slice(0,4).sort((a,b)=>tb.o[a]-tb.o[b])[0],share=Math.round(tb.o[low]/tb.tot*100);
-    if(share<10)L.push('- Habilidade com menos tempo: '+nm[low].toLowerCase()+' ('+share+'%).')}
+    if(share<10)L.push('- Habilidade com menos tempo: '+nm[low].toLowerCase()+' ('+share+'%).');
+    L.push('  (A fala acontece fora do app, então conta um tempo fixo estimado por fala.)')}
   /* 2 fala */
   if(sp.reg||sp.live||sp.cw.n){H('FALA');
-    if(sp.reg||sp.live)L.push('- Falas da semana: '+sp.reg+' · Conversas ao vivo: '+sp.live+(sp.lvTrend?' · Nível estimado nas falas: '+sp.lvTrend:''));
-    if(sp.trav.length)L.push('- Onde travei: '+sp.trav.join('; ')+'.');
-    if(sp.pron.length)L.push('- Pronúncia a trabalhar: '+sp.pron.join(', ')+'.');
+    if(sp.reg)L.push('- Falas semanais: '+sp.reg+' (a aluna grava, fora do app, a resposta a uma situação do dia a dia e uma IA analisa o áudio)');
+    if(sp.live)L.push('- Conversas ao vivo: '+sp.live+' (conversa em voz alta com uma IA, de cerca de 5 minutos, seguida de feedback)');
+    if(sp.lvTrend)L.push('- Nível das falas (estimado pela IA): '+sp.lvTrend);
+    if(sp.pron.length)L.push('- Pronúncia a trabalhar (palavras que a IA apontou como mal pronunciadas): '+sp.pron.join(', ')+'.');
     if(sp.byCat.length)L.push('- Erros nas falas, por tipo: '+sp.byCat.map(([c,k])=>c+' ('+k+')').join(', ')+'.');
-    if(sp.mpN)L.push('- Pares mínimos criados a partir da minha fala: '+sp.mpN+' ('+sp.mp.join(', ')+').');
-    if(sp.cw.n){L.push('- Explicar sem a palavra: '+sp.cw.n+(sp.cw.n===1?' exercício':' exercícios')+' ('+sp.cw.ok+' deu pra entender, '+sp.cw.part+' quase, '+sp.cw.no+' não deu).');
-      if(sp.cw.hard.length)L.push('  · Palavras que me faltaram: '+sp.cw.hard.join('; '))}
-    if(sp.fw)L.push('- Foco desta semana: '+sp.fw.cat+'.');
-    if(sp.fl&&sp.fl.base!=null)L.push('- Foco da semana anterior ('+sp.fl.cat+'): '+sp.fl.base+' → '+sp.fl.now+(sp.fl.now===1?' erro':' erros')+' registrados.')}
+    if(sp.cw.n){L.push('- "Explicar sem a palavra" (a aluna explica em inglês uma palavra sem usá-la, como numa conversa em que a palavra falta): '+sp.cw.n+(sp.cw.n===1?' exercício':' exercícios')+' · '+sp.cw.ok+' em que a explicação foi entendida, '+sp.cw.part+' parcialmente, '+sp.cw.no+' não.');
+      if(sp.cw.hard.length)L.push('  · Palavras que faltaram (português → inglês): '+sp.cw.hard.join('; '))}
+    if(sp.fw)L.push('- Foco desta semana (tipo de erro ao qual o app dá mais peso no plano de estudo): '+sp.fw.cat+'.');
+    if(sp.fl&&sp.fl.base!=null)L.push('- Foco da semana anterior ('+sp.fl.cat+'): '+sp.fl.base+' → '+sp.fl.now+(sp.fl.now===1?' erro':' erros')+' desse tipo registrados.')}
   /* 3 escrita e leitura */
   H('ESCRITA E LEITURA');
-  L.push('- Textos escritos e corrigidos: '+r.texts+(r.texts&&trend?' · nível dos textos: '+trend:'')+' · Textos lidos: '+r.reads);
-  if(rec.length){L.push('- Tipos de erro que se repetiram em mais de uma produção, texto ou fala (é aqui que eu travo):');
+  L.push('- Textos escritos e corrigidos: '+r.texts+(r.texts&&trend?' · nível dos textos (estimado pela IA): '+trend:'')+' · Textos lidos: '+r.reads);
+  if(rec.length){L.push('- Tipos de erro que se repetiram em mais de uma produção, texto ou fala (é aqui que a aluna trava):');
     rec.forEach(w=>L.push('  · '+w.c+': '+w.n+(w.n===1?' ocorrência':' ocorrências')+' em '+w.texts+' produções diferentes'))}
   else if(tc.wlist.length)L.push('- Nenhum tipo de erro se repetiu entre produções diferentes neste mês.');
   if(once.length)L.push('- Apareceram uma vez só: '+once.slice(0,6).map(w=>w.c).join(', ')+'.');
   /* 4 ouvir */
   if((tc.ls&&tc.ls.n)||(ll&&ll.n)){H('COMPREENSÃO ORAL');
     if(tc.ls&&tc.ls.n){const o=tc.ls;
-      L.push('- Ditado: '+o.n+' frases · frase inteira certa na primeira tentativa: '+o.first+' de '+o.n+' ('+Math.round(o.first/o.n*100)+'%) · acertei ouvindo uma vez só: '+o.one+' de '+o.n+' ('+Math.round(o.one/o.n*100)+'%)');
-      L.push('- Média de audições por frase: '+(o.plays/o.n).toFixed(1)+' · Pedi dica em '+o.hint+(o.hint===1?' frase':' frases')+'. (Tento acertar ouvindo uma vez só, então errar na primeira tentativa é esperado.)')}
-    if(ll&&ll.n){L.push('- Escuta de texto longo: '+ll.n+' textos · ideia geral ouvindo uma vez só: '+ll.g+' de '+ll.gt+' ('+Math.round(ll.g/ll.gt*100)+'%) · detalhe, podendo repetir: '+ll.d+' de '+ll.dt+' ('+Math.round(ll.d/ll.dt*100)+'%)')}}
+      L.push('- Ditado (a aluna ouve uma frase e escreve o que entendeu): '+o.n+' frases · frase inteira certa na primeira tentativa: '+o.first+' de '+o.n+' ('+Math.round(o.first/o.n*100)+'%) · acertou ouvindo uma vez só: '+o.one+' de '+o.n+' ('+Math.round(o.one/o.n*100)+'%)');
+      L.push('- Média de audições por frase: '+(o.plays/o.n).toFixed(1)+' · Pediu dica em '+o.hint+(o.hint===1?' frase':' frases')+'. (A aluna tenta acertar ouvindo uma só vez, então errar na primeira tentativa é esperado.)')}
+    if(ll&&ll.n){L.push('- Escuta de texto longo (a aluna ouve um texto e responde perguntas): '+ll.n+' textos · ideia geral ouvindo uma vez só: '+ll.g+' de '+ll.gt+' ('+Math.round(ll.g/ll.gt*100)+'%) · detalhes, podendo repetir: '+ll.d+' de '+ll.dt+' ('+Math.round(ll.d/ll.dt*100)+'%)')}}
   /* 5 vocabulário e gramática */
   H('VOCABULÁRIO E GRAMÁTICA');
-  if(rank.length){L.push('- Acerto por frente: '+rank.slice().reverse().map(([nm,o])=>nm+' '+o.pct+'%').join(' · ')+'  (mais fraca: '+rank[0][0].toLowerCase()+')')}
-  else L.push('- Ainda não há atividades suficientes para comparar as frentes.');
+  if(rank.length){L.push('- Acerto por área: '+rank.slice().reverse().map(([nm,o])=>nm+' '+o.pct+'%').join(' · ')+'  (mais fraca: '+rank[0][0].toLowerCase()+')')}
+  else L.push('- Ainda não há atividades suficientes para comparar as áreas.');
   if(tc.prod.tot>=5&&tc.rec.tot>=5){
-    L.push('- Reconhecer (inglês → português): '+pc(tc.rec)+' · Produzir (português → inglês): '+pc(tc.prod));
-    L.push(gap>=10?'- Entendo bem mais do que consigo produzir: a diferença é de '+gap+' pontos.':gap<=-10?'- Produzo melhor do que reconheço, o que é incomum: vale checar.':'- Os dois lados estão equilibrados.')}
-  if(tc.hardT.length){L.push('- Estruturas que ainda escapam:');tc.hardT.forEach(t=>L.push('  · '+t.h+': '+t.lap+(t.lap===1?' erro':' erros')+' em '+t.n+' exercícios já revisados'))}
+    L.push('- Reconhecer (entender o inglês e dar o sentido em português): '+pc(tc.rec));
+    L.push('- Produzir (escrever em inglês a partir do português): '+pc(tc.prod));
+    L.push(gap>=10?'- A aluna entende bem mais do que consegue produzir: a diferença é de '+gap+' pontos.':gap<=-10?'- A aluna produz melhor do que reconhece, o que é incomum: vale checar.':'- Reconhecer e produzir estão equilibrados.')}
+  if(tc.hardT.length){L.push('- Estruturas que ainda escapam (tópicos com erros em exercícios que a aluna já tinha visto):');tc.hardT.forEach(t=>L.push('  · '+t.h+': '+t.lap+(t.lap===1?' erro':' erros')+' em '+t.n+' exercícios já revisados'))}
   const hardN=tc.hardT.map(t=>norm(t.h)),easyT=tc.easyT.filter(t=>!hardN.some(h=>h.includes(norm(t.h))||norm(t.h).includes(h)));
   if(easyT.length){L.push('- Estruturas já firmes:');easyT.forEach(t=>L.push('  · '+t.h+': '+t.n+' exercícios sem erro'))}
-  if(cd){L.push('- Teste frio (sem ajuda da revisão, itens que eu não via há semanas): '+cd.ok+' de '+cd.n+' ('+coldPct(cd)+'%)');
+  if(cd){L.push('- Teste frio (feito sem a ajuda da revisão espaçada, com itens que a aluna não via há semanas): '+cd.ok+' de '+cd.n+' ('+coldPct(cd)+'%)');
     Object.entries(cd.by||{}).forEach(([k,v])=>L.push('  · '+SKN[k]+': '+Math.round(v[0]/v[1]*100)+'% em '+v[1]+' itens'))}
   /* 6 erros */
-  H('NATUREZA DOS MEUS ERROS');
-  if(r.errs.length){L.push('- Erros registrados nas correções, por tipo:');r.errs.forEach(([c,k])=>L.push('  · '+c+': '+k+(k===1?' ocorrência':' ocorrências')))}
+  H('NATUREZA DOS ERROS');
+  if(r.errs.length){L.push('- Erros registrados nas correções de textos e falas, por tipo:');r.errs.forEach(([c,k])=>L.push('  · '+c+': '+k+(k===1?' ocorrência':' ocorrências')))}
   else L.push('- Sem erros suficientes registrados neste mês.');
-  if(tc.newErrs)L.push('- Erros novos no caderno neste mês: '+tc.newErrs+'.');
+  if(tc.newErrs)L.push('- Erros novos no caderno de erros (lista que o app monta para treino) neste mês: '+tc.newErrs+'.');
   if(es.length){const sc={};sup.forEach(e=>{const c=e.c||'Outros';sc[c]=(sc[c]||0)+1});
     const top=Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([c,k])=>c+' ('+k+')');
-    L.push('- Erros superados (3 acertos seguidos no treino): '+sup.length+' de '+es.length+' no caderno'+(top.length?' · mais superados: '+top.join(', '):'')+'.')}
+    L.push('- Erros superados (acertados 3 vezes seguidas no treino): '+sup.length+' de '+es.length+' no caderno'+(top.length?' · mais superados: '+top.join(', '):'')+'.')}
   return L.join('\n')}
 function openRetro(m){const r=retroData(m);openSheet('Retrospectiva');
   const delta=k=>{const a=r.lv[k],b=r.pl[k];if(a==null)return'';if(b==null)return'<small>novo</small>';const d=a-b;return d>.15?'<small class="up">subiu</small>':d<-.15?'<small class="down">caiu</small>':'<small>estável</small>'};
